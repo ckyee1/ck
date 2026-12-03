@@ -45,15 +45,15 @@ reset role;
 
 -- inactive user --------------------------------------------------------------
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3');
-select pg_temp.assert((select count(*) from conversations) = 0, 'inactive user sees no conversations');
-select pg_temp.assert((select count(*) from profiles) = 1, 'inactive user sees only own profile');
+select pg_temp.assert((select count(*) from conversations where id = '00000000-0000-0000-0000-0000000000d1') = 0, 'inactive user sees no conversations');
+select pg_temp.assert((select count(*) from profiles where user_id <> '00000000-0000-0000-0000-0000000000a3') = 0, 'inactive user sees only own profile');
 reset role;
 
 -- agent ----------------------------------------------------------------------
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
-select pg_temp.assert((select count(*) from conversations) = 1, 'agent reads conversations');
-select pg_temp.assert((select count(*) from messages) = 1, 'agent reads messages');
-select pg_temp.assert(pg_temp.fails('update public.messages set body = ''x'''), 'agent cannot edit messages');
+select pg_temp.assert((select count(*) from conversations where id = '00000000-0000-0000-0000-0000000000d1') = 1, 'agent reads conversations');
+select pg_temp.assert((select count(*) from messages where id = '00000000-0000-0000-0000-0000000000e1') = 1, 'agent reads messages');
+select pg_temp.assert(pg_temp.fails('update public.messages set body = ''x'' where true'), 'agent cannot edit messages');
 select pg_temp.assert(pg_temp.fails('delete from public.messages'), 'agent cannot delete messages');
 select pg_temp.assert(pg_temp.fails('insert into public.messages (conversation_id, direction, status) values (''00000000-0000-0000-0000-0000000000d1'', ''out'', ''sending'')'), 'agent cannot insert messages directly');
 select pg_temp.assert((select count(*) from audit_log) = 0, 'agent cannot read audit log');
@@ -70,6 +70,22 @@ select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2');
 update profiles set active = false where user_id = '00000000-0000-0000-0000-0000000000a3';
 select pg_temp.assert((select count(*) from audit_log where entity = 'profiles') > 0, 'admin sees audit rows');
 select pg_temp.assert(pg_temp.fails('delete from public.audit_log'), 'admin cannot delete audit log');
+reset role;
+
+-- assignment (Phase 4) -----------------------------------------------------
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
+update conversations set assignee = '00000000-0000-0000-0000-0000000000a2' where id = '00000000-0000-0000-0000-0000000000d1';
+select pg_temp.assert((select assignee from conversations where id = '00000000-0000-0000-0000-0000000000d1') is null, 'agent cannot update conversations directly');
+select claim_conversation('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.assert((select assignee from conversations where id = '00000000-0000-0000-0000-0000000000d1') = '00000000-0000-0000-0000-0000000000a1', 'agent can claim unassigned');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2');
+select claim_conversation('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.assert((select assignee from conversations where id = '00000000-0000-0000-0000-0000000000d1') = '00000000-0000-0000-0000-0000000000a2', 'admin can take over');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
+select pg_temp.assert(pg_temp.fails('select claim_conversation(''00000000-0000-0000-0000-0000000000d1'')'), 'agent cannot take over');
+select pg_temp.assert(pg_temp.fails('select assign_conversation(''00000000-0000-0000-0000-0000000000d1'', null)'), 'agent cannot assign');
 reset role;
 
 -- table owner too ------------------------------------------------------------

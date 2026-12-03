@@ -1,12 +1,6 @@
 // Placeholder data from Claude Design. Replaced by Supabase queries in Phase 3+.
 // Screens must read this only through src/hooks.
 
-export const templates = [
-  { label: 'Proof received', text: 'Hi Teratai Foods, we received your payment slip and are checking it. We will update you soon.' },
-  { label: 'Payment confirmed', text: 'Hi Teratai Foods, your payment has been confirmed. Thank you.' },
-  { label: 'Proof rejected', text: 'Hi Teratai Foods, we could not match your payment slip. Please check the amount and send a new slip.' },
-]
-
 export type Proof = {
   id: string
   type: 'PDF' | 'JPG'

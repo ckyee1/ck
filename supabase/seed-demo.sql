@@ -36,7 +36,16 @@ begin
   end loop;
 end $$;
 
+-- Sample approved templates for the picker. With real WhatsApp the names/bodies must match templates approved in Meta.
+-- shortcut: bodies have no {{variables}}; add parameter support when real templates need them.
+insert into wa_templates (name, language, body, approval_state) values
+  ('proof_received',    'en', 'Hi, we received your payment slip and are checking it. We will update you soon.', 'approved'),
+  ('payment_confirmed', 'en', 'Hi, your payment has been confirmed. Thank you.', 'approved'),
+  ('proof_rejected',    'en', 'Hi, we could not match your payment slip. Please check the amount and send a new slip.', 'approved')
+on conflict (name, language) do nothing;
+
 -- Cleanup (run manually when done):
+--   delete from wa_templates where name in ('proof_received','payment_confirmed','proof_rejected');
 --   delete from messages where wa_message_id like 'demo-%';
 --   delete from contact_customer_links where contact_id in (select id from contacts where phone in ('+60123456789','+60100000001','+60172210098','+60115550123'));
 --   delete from conversations where contact_id in (select id from contacts where phone in ('+60123456789','+60100000001','+60172210098','+60115550123'));
