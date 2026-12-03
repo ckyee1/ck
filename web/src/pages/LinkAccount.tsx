@@ -42,7 +42,7 @@ export default function LinkAccount() {
     const e = await linkContact(contact.id, cur.id)
     setBusy(false)
     if (e) setErr(e)
-    else nav('/customers/' + cur.account)
+    else nav('/customers/' + encodeURIComponent(cur.account))
   }
 
   return (

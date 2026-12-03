@@ -133,7 +133,7 @@ export default function Inbox() {
                 )}
                 {mine && <button className="hx-btn hx-btn--ghost" disabled={busy} onClick={() => run(() => releaseConversation(conv.id))}>Release</button>}
                 {conv.account
-                  ? <Link className="hx-btn hx-btn--ghost" to={`/customers/${conv.account}`}>Customer record</Link>
+                  ? <Link className="hx-btn hx-btn--ghost" to={`/customers/${encodeURIComponent(conv.account)}`}>Customer record</Link>
                   : <Link className="hx-btn hx-btn--ghost" to={`/link/${conv.id}`}>Link to account</Link>}
                 <Link className="hx-btn hx-btn--primary" to="/proofs">Proof queue</Link>
               </div>

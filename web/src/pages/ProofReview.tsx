@@ -13,7 +13,12 @@ const cols = '28px 1.2fr 1fr 1fr 1.1fr'
 const num = (s: string) => (/^\d+(\.\d{1,2})?$/.test(s.replace(/,/g, '').trim()) ? Number(s.replace(/,/g, '')) : null)
 const r2 = (n: number) => Math.round(n * 100) / 100
 
+// key = proof id so form, customer and allocations reset when moving to another proof
 export default function ProofReview() {
+  return <ProofReviewInner key={useParams().id} />
+}
+
+function ProofReviewInner() {
   const { id } = useParams()
   const rejecting = !!useMatch('/proofs/:id/reject')
   const nav = useNavigate()
@@ -186,7 +191,7 @@ export default function ProofReview() {
               <div className="hx-field" style={{ flex: '1 1 260px' }}>
                 <label htmlFor="c">Customer</label>
                 <input id="c" className="hx-input" value={q || custName} placeholder="Search name, account or phone" readOnly={readOnly}
-                  onChange={(e) => { setQ(e.target.value); setCustName('') }} />
+                  onChange={(e) => setQ(e.target.value)} />
                 {hits.length > 0 && (
                   <div className="hx-col" style={{ gap: 4 }} role="listbox" aria-label="Customers">
                     {hits.map((h) => (

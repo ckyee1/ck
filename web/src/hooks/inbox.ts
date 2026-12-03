@@ -131,11 +131,14 @@ export function useSearch() {
   const [hits, setHits] = useState<SearchHit[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const seq = useRef(0)
   const run = useCallback(async (p: { q: string; from: string; to: string; filesOnly: boolean }) => {
+    const mine = ++seq.current
     setLoading(true)
     const { data, error } = await db.rpc('search_messages', {
       p_q: p.q || null, p_from: p.from || null, p_to: p.to || null, p_files_only: p.filesOnly,
     })
+    if (mine !== seq.current) return // a newer search is in flight
     setError(error ? error.message : null)
     setHits((data as SearchHit[] | null) ?? [])
     setLoading(false)

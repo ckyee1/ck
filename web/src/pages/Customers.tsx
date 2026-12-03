@@ -19,7 +19,7 @@ export default function Customers() {
       <section className="hx-col" style={{ gap: 8 }} aria-label="Customers">
         <div className="hx-tr hx-tr--head" style={{ ['--cols' as string]: cols }}><span>Customer</span><span>Account</span><span>Phone</span><span>Unpaid</span></div>
         {(data ?? []).map((c) => (
-          <Link key={c.id} to={`/customers/${c.account}`} className="hx-tr" style={{ ['--cols' as string]: cols, textDecoration: 'none', color: 'inherit' }}>
+          <Link key={c.id} to={`/customers/${encodeURIComponent(c.account)}`} className="hx-tr" style={{ ['--cols' as string]: cols, textDecoration: 'none', color: 'inherit' }}>
             <strong>{c.name}</strong><span>{c.account}</span><span>{c.phone ?? '—'}</span><span>{c.unpaid}</span>
           </Link>
         ))}
