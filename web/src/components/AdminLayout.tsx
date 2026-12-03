@@ -7,6 +7,7 @@ const tabs = [
   ['Templates', '/admin/templates'],
   ['Retention', '/admin/retention'],
   ['Audit log', '/admin/audit'],
+  ['M3 sync', '/admin/m3'],
   ['Health', '/admin/health'],
   ['Migration', '/admin/migration'],
 ]

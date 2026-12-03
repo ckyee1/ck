@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 const items: { label: string; to: string; prefixes: string[]; admin?: boolean }[] = [
   { label: 'Inbox', to: '/inbox', prefixes: ['/inbox', '/link'] },
   { label: 'Proofs', to: '/proofs', prefixes: ['/proofs'] },
-  { label: 'Customers', to: '/customers/tf-0412', prefixes: ['/customers'] },
+  { label: 'Customers', to: '/customers', prefixes: ['/customers'] },
   { label: 'Search', to: '/search', prefixes: ['/search'] },
   { label: 'Admin', to: '/admin/health', prefixes: ['/admin'], admin: true },
 ]

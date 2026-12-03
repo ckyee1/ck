@@ -6,6 +6,8 @@ import Search from './pages/Search'
 import ProofQueue from './pages/ProofQueue'
 import ProofReview from './pages/ProofReview'
 import Customer from './pages/Customer'
+import Customers from './pages/Customers'
+import AdminM3 from './pages/AdminM3'
 import LinkAccount from './pages/LinkAccount'
 import AdminHealth from './pages/AdminHealth'
 import AdminRetention from './pages/AdminRetention'
@@ -23,11 +25,13 @@ export default function App() {
         <Route path="/proofs" element={<ProofQueue />} />
         <Route path="/proofs/:id" element={<ProofReview />} />
         <Route path="/proofs/:id/reject" element={<ProofReview />} />
+        <Route path="/customers" element={<Customers />} />
         <Route path="/customers/:id" element={<Customer />} />
         <Route path="/link/:contactId" element={<LinkAccount />} />
       </Route>
       <Route element={<RequireAuth role="admin" />}>
         <Route path="/admin" element={<Navigate to="/admin/health" replace />} />
+        <Route path="/admin/m3" element={<AdminM3 />} />
         <Route path="/admin/health" element={<AdminHealth />} />
         <Route path="/admin/migration" element={<AdminHealth />} />
         <Route path="/admin/retention" element={<AdminRetention />} />

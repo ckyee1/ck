@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useMatch, useNavigate, useParams } from 'react-router-dom'
 import AppShell from '../components/AppShell'
 import RejectDialog from '../components/RejectDialog'
-import { useInvoices, useProof } from '../hooks'
+import { useMockInvoices, useProof } from '../hooks'
 
 const cols = '28px 1.4fr 1fr 1fr 1fr'
 const rm = (n: number) => 'RM ' + n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -13,7 +13,7 @@ export default function ProofReview() {
   const rejecting = !!useMatch('/proofs/:id/reject')
   const nav = useNavigate()
   const proof = useProof(id)
-  const invoices = useInvoices('tf-0412')
+  const invoices = useMockInvoices('tf-0412')
   const [picked, setPicked] = useState<string[]>(['INV-2026-01188', 'INV-2026-01215'])
   const [treat, setTreat] = useState(0)
   // Design shows these three as candidates; real filter by customer/open status comes with M3 data (Phase 5).

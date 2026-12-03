@@ -88,6 +88,31 @@ select pg_temp.assert(pg_temp.fails('select claim_conversation(''00000000-0000-0
 select pg_temp.assert(pg_temp.fails('select assign_conversation(''00000000-0000-0000-0000-0000000000d1'', null)'), 'agent cannot assign');
 reset role;
 
+-- M3 import and linking (Phase 5) -------------------------------------------
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
+select pg_temp.assert(pg_temp.fails('select import_m3(''[]'', ''[]'')'), 'agent cannot import');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2');
+select pg_temp.assert(
+  (import_m3(
+    '[{"account":"T-1","name":"Test Co","phone":"012-345 6789"},{"account":"T-2","name":"Other Co","phone":"+60 12-345 6789"}]',
+    '[{"invoice_no":"T-INV-1","account":"T-1","due_date":"2026-12-15","total":"100.50"},{"invoice_no":"T-INV-X","account":"NOPE","total":"5"}]'
+  ) ->> 'skipped') = '1', 'import upserts and skips unknown account');
+select pg_temp.assert((import_m3('[{"account":"","name":"x"}]', '[]') ->> 'ok') = 'false', 'bad file reports failure');
+select pg_temp.assert((select count(*) from m3_sync_runs where status = 'failed') >= 1, 'failed run is recorded');
+select pg_temp.assert((select count(*) from m3_customers where account in ('T-1', 'T-2')) = 2, 'good rows survive a later bad import');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-0000000000a1');
+select pg_temp.assert((select count(*) from find_customers(null, '60123456789') where phone_match and account in ('T-1', 'T-2')) = 2, 'phone match finds both accounts (local and +60 formats)');
+select pg_temp.assert((select status from m3_invoice_status where invoice_no = 'T-INV-1') = 'unpaid', 'new invoice is unpaid');
+select link_contact('00000000-0000-0000-0000-0000000000c1', (select id from m3_customers where account = 'T-1'));
+select link_contact('00000000-0000-0000-0000-0000000000c1', (select id from m3_customers where account = 'T-2'));
+select pg_temp.assert((select count(*) from contact_customer_links where contact_id = '00000000-0000-0000-0000-0000000000c1') = 2, 'relink keeps history');
+select pg_temp.assert((select count(*) from contact_customer_links where contact_id = '00000000-0000-0000-0000-0000000000c1' and unlinked_at is null) = 1, 'one active link');
+update contact_customer_links set unlinked_at = null where contact_id = '00000000-0000-0000-0000-0000000000c1';
+select pg_temp.assert((select count(*) from contact_customer_links where contact_id = '00000000-0000-0000-0000-0000000000c1' and unlinked_at is not null) = 1, 'links cannot be edited directly');
+reset role;
+
 -- table owner too ------------------------------------------------------------
 select pg_temp.assert(pg_temp.fails('delete from public.audit_log'), 'audit log append-only even for owner');
 select pg_temp.assert(pg_temp.fails('update public.audit_log set action = ''x'''), 'audit log immutable even for owner');
