@@ -139,3 +139,23 @@ select alert_sync();
 select pg_temp.assert(not (select value ? 'checked' from settings where key = 'purge_last_request'), 'unseen response stays unchecked');
 select 'ALERTS PASSED' as result;
 rollback;
+
+-- Phase 14: restore drill overdue alert (standalone block; rolls back)
+begin;
+do $$
+declare n int;
+begin
+  delete from settings where key = 'restore_drill';
+  select count(*) into n from alert_scan() where kind = 'restore_drill_overdue';
+  if n <> 0 then raise exception 'FAIL alert before any drill'; end if;
+  insert into settings (key, value) values ('restore_drill', jsonb_build_object('at', now() - interval '100 days'));
+  select count(*) into n from alert_scan() where kind = 'restore_drill_overdue';
+  if n <> 1 then raise exception 'FAIL no alert when overdue'; end if;
+  update settings set value = jsonb_build_object('at', now() - interval '10 days') where key = 'restore_drill';
+  select count(*) into n from alert_scan() where kind = 'restore_drill_overdue';
+  if n <> 0 then raise exception 'FAIL alert when recent'; end if;
+  if has_function_privilege('authenticated', 'alert_scan()', 'execute') or has_function_privilege('authenticated', 'alert_scan_core()', 'execute') then raise exception 'FAIL scan callable by users'; end if;
+  if has_function_privilege('anon', 'record_restore_drill(text)', 'execute') then raise exception 'FAIL anon can record'; end if;
+  raise notice 'RESTORE DRILL PASSED';
+end $$;
+rollback;

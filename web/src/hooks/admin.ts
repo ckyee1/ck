@@ -158,7 +158,7 @@ export type AlertRow = { id: string; kind: string; detail: string; first_seen: s
 export const ALERT_LABELS: Record<string, string> = {
   webhook_failing: 'WhatsApp events failing', webhook_silent: 'No WhatsApp messages arriving', send_failing: 'Replies failing to send', ocr_stuck: 'OCR not finishing',
   ocr_failing: 'OCR failing', m3_failed: 'M3 import failed', m3_stale: 'M3 data is stale', purge_stalled: 'Automatic purge not running',
-  purge_call_failed: 'Scheduled purge call failed',
+  purge_call_failed: 'Scheduled purge call failed', restore_drill_overdue: 'Restore test overdue',
 }
 export function useAlerts() {
   return useAsync(async () => {
@@ -166,9 +166,11 @@ export function useAlerts() {
     const email = must(await db.from('settings').select('value').eq('key', 'alert_email').maybeSingle()) as { value: unknown } | null
     const sil = must(await db.from('settings').select('value').eq('key', 'webhook_silence').maybeSingle()) as { value: SilenceCfg } | null
     const holidays = must(await db.from('alert_holidays').select('*').gte('day', new Date().toISOString().slice(0, 10)).order('day')) as Holiday[]
-    return { open, email: typeof email?.value === 'string' ? email.value : '', silence: sil?.value ?? DEFAULT_SILENCE, holidays }
+    const drill = must(await db.from('settings').select('value').eq('key', 'restore_drill').maybeSingle()) as { value: { at: string; note: string | null } } | null
+    return { open, email: typeof email?.value === 'string' ? email.value : '', silence: sil?.value ?? DEFAULT_SILENCE, holidays, drill: drill?.value ?? null }
   }, [])
 }
+export async function recordRestoreDrill(note: string) { return msgOf((await db.rpc('record_restore_drill', { p_note: note })).error) }
 export type SilenceCfg = { enabled: boolean; hours: number; days: number[]; start: string; end: string }
 export type Holiday = { day: string; label: string }
 export const DEFAULT_SILENCE: SilenceCfg = { enabled: false, hours: 2, days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' }

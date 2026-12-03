@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import AdminLayout from '../components/AdminLayout'
-import { ALERT_LABELS, DEFAULT_SILENCE, addHoliday, fmtBytes, fmtStamp, removeHoliday, sendTestAlert, setAlertEmail, setWebhookSilence, setWebhookWindow, updateStep, useAlerts, useHealth, useMigration, useSyncState, type StepState } from '../hooks'
+import { ALERT_LABELS, DEFAULT_SILENCE, addHoliday, fmtBytes, fmtStamp, recordRestoreDrill, removeHoliday, sendTestAlert, setAlertEmail, setWebhookSilence, setWebhookWindow, updateStep, useAlerts, useHealth, useMigration, useSyncState, type StepState } from '../hooks'
 
 type Tone = 'ok' | 'warn' | 'bad' | 'idle'
 const tone: Record<Tone, { cls: string; label: string }> = {
@@ -157,7 +157,17 @@ export default function AdminHealth() {
           <Card title="OCR" t={ocr[0]} lines={ocr[1]} />
         </div>
         <div className="hx-split" style={{ gap: 16 }}>
-          <Card title="Backup" t="warn" label="Check dashboard" lines={['Backups are not visible from this app.', 'Supabase dashboard → Database → Backups shows the last good backup. Run a restore drill before go-live.']} />
+          <div style={{ flex: '1 1 300px' }}>
+            <Card title="Backup" t={al.data?.drill ? 'ok' : 'warn'} label={al.data?.drill ? `Restore tested ${fmtStamp(al.data.drill.at)}` : 'No restore test recorded'}
+              lines={['Backup status is not visible from this app. Supabase dashboard → Database → Backups shows the last good backup.', 'After you restore a backup into a scratch project and check it, record it here. An alert fires if the last test is over 90 days old.']} />
+            <button className="hx-btn" disabled={aBusy} style={{ marginTop: 8 }} onClick={async () => {
+              setABusy(true)
+              const e = await recordRestoreDrill(window.prompt('Note (optional), e.g. which backup was restored') ?? '')
+              setABusy(false)
+              setAMsg({ ok: !e, text: e ?? 'Restore test recorded.' })
+              al.reload()
+            }}>Record restore test</button>
+          </div>
           <Card grow="2 1 400px" title="File storage" t={s ? 'ok' : 'idle'} label={s ? fmtBytes(s.bytes) : undefined}
             lines={[s ? `${s.files} files stored. Capacity depends on your Supabase plan.` : '', s?.last_purge ? `Last purge ${fmtStamp(s.last_purge)}` : 'No purge run yet.'].filter(Boolean)} />
         </div>

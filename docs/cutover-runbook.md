@@ -12,7 +12,7 @@ Not started. Nothing in this file has been done; it is the plan to follow.
 | 3 | Provider chosen (plan assumes Meta Cloud API direct) | Business owner | |
 | 4 | Production templates approved by Meta (at least "proof rejected") | Admin | |
 | 5 | Retention period N decided and set | Business owner | |
-| 6 | Backups enabled on the Supabase project and **one restore tested into a scratch project** | Admin | |
+| 6 | Backups enabled on the Supabase project and **one restore tested into a scratch project**, then press "Record restore test" on Admin → System health | Admin | |
 | 7 | Supabase Auth: SMTP, Site URL = production URL, leaked-password protection on | Admin | |
 | 8 | Region decision made. The project runs in **ap-northeast-1 (Tokyo)**. If the business needs Singapore for PDPA or latency, create a new project and migrate **before** go-live, not after | Business owner | |
 | 9 | Slips go to the Anthropic API for OCR: accepted by whoever owns PDPA | Business owner | |
