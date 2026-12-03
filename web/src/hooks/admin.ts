@@ -156,16 +156,18 @@ export function useHealth() {
 // ---- alerts (Phase 11) ---------------------------------------------------------------
 export type AlertRow = { id: string; kind: string; detail: string; first_seen: string; last_seen: string; notified_at: string | null; resolved_at: string | null }
 export const ALERT_LABELS: Record<string, string> = {
-  webhook_failing: 'WhatsApp events failing', send_failing: 'Replies failing to send', ocr_stuck: 'OCR not finishing',
+  webhook_failing: 'WhatsApp events failing', webhook_silent: 'No WhatsApp messages arriving', send_failing: 'Replies failing to send', ocr_stuck: 'OCR not finishing',
   ocr_failing: 'OCR failing', m3_failed: 'M3 import failed', m3_stale: 'M3 data is stale', purge_stalled: 'Automatic purge not running',
 }
 export function useAlerts() {
   return useAsync(async () => {
     const open = must(await db.from('alerts').select('*').is('resolved_at', null).order('first_seen')) as AlertRow[]
     const email = must(await db.from('settings').select('value').eq('key', 'alert_email').maybeSingle()) as { value: unknown } | null
-    return { open, email: typeof email?.value === 'string' ? email.value : '' }
+    const sil = must(await db.from('settings').select('value').eq('key', 'webhook_silence').maybeSingle()) as { value: { enabled: boolean; hours: number } } | null
+    return { open, email: typeof email?.value === 'string' ? email.value : '', silence: sil?.value ?? { enabled: false, hours: 2 } }
   }, [])
 }
+export async function setWebhookSilence(enabled: boolean, hours: number) { return msgOf((await db.rpc('set_webhook_silence', { p_enabled: enabled, p_hours: hours })).error) }
 export async function setAlertEmail(email: string) { return msgOf((await db.rpc('set_alert_email', { p_email: email })).error) }
 export const sendTestAlert = () => callFn<{ sent: boolean }>('alert-send', { test: true })
 

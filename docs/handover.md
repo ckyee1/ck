@@ -74,7 +74,7 @@ Re-running a failed webhook event: fix the cause, then replay that stored payloa
 - **Search** covers customer, phone, message text, file name and date (Phase 9). It takes about 40 ms at 30k messages and grows with history; re-measure past ~200k messages.
 - **Templates with variables** are supported in the Inbox picker; the reject dialog lists only templates without values.
 - **Scheduled purge** exists but is off by default and needs the `PURGE_CRON_SECRET` setup in `phase-10-setup.md`. A failed scheduled run is not reported anywhere yet.
-- **Failure alerts** need the Resend setup; a silent webhook and a database outage are not detected. **No live M3 connection**, **no uptime ping or Sentry**, **no automatic backup check**. All listed in the phase notes.
+- **Failure alerts** need the Resend setup; the silent-webhook alert (`phase-12-setup.md`) is off until you turn it on after go-live; a database outage is not detected. **No live M3 connection**, **no uptime ping or Sentry**, **no automatic backup check**. All listed in the phase notes.
 - **Restore drill** and **PDPA review** are not done.
 - **Region** is Tokyo; the original assumption was Singapore.
 - A handled proof can be reopened by a finance lead or admin (reason required, audited).

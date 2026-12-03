@@ -17,6 +17,7 @@ const reply = (status: number, body: unknown) =>
 
 const LABEL: Record<string, string> = {
   webhook_failing: 'WhatsApp events failing',
+  webhook_silent: 'No WhatsApp messages arriving',
   send_failing: 'Replies failing to send',
   ocr_stuck: 'OCR not finishing',
   ocr_failing: 'OCR failing',

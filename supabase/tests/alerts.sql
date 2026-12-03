@@ -78,5 +78,29 @@ reset role;
 select run_alert_check();
 
 select pg_temp.assert(exists (select 1 from cron.job where jobname = 'alert-check'), 'cron job is registered');
+
+-- silent webhook (Phase 12). Fixed clock: Monday 2026-12-07 and Saturday 2026-12-12, Malaysia time.
+select pg_temp.assert(alert_silence_check('2026-12-07 11:30+08') is null, 'silence check is off by default');
+select pg_temp.as_user('00000000-0000-0000-0000-00000000b0a1');
+select pg_temp.assert(pg_temp.fails('select set_webhook_silence(true, 2)'), 'agent cannot change silence alert');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000b0a2');
+select pg_temp.assert(pg_temp.fails('select set_webhook_silence(true, 0)'), 'hours below 1 refused');
+select set_webhook_silence(true, 2);
+reset role;
+delete from messages where direction = 'in';
+select pg_temp.assert(alert_silence_check('2026-12-07 10:00+08') is null, 'under 2 h since window opened: fine');
+select pg_temp.assert(alert_silence_check('2026-12-07 11:30+08') is not null, 'no message since window opened: alert');
+select pg_temp.assert(alert_silence_check('2026-12-07 08:30+08') is null, 'before working hours: fine');
+select pg_temp.assert(alert_silence_check('2026-12-07 18:30+08') is null, 'after working hours: fine');
+select pg_temp.assert(alert_silence_check('2026-12-12 12:00+08') is null, 'Saturday: fine');
+insert into messages (conversation_id, direction, status, body, created_at)
+  values ('00000000-0000-0000-0000-00000000b0d1', 'in', 'received', 'hi', '2026-12-07 11:00+08');
+select pg_temp.assert(alert_silence_check('2026-12-07 11:30+08') is null, 'recent message: fine');
+select pg_temp.assert(alert_silence_check('2026-12-07 13:30+08') is not null, 'silent 2.5 h after last message: alert');
+delete from messages where direction = 'in';
+insert into messages (conversation_id, direction, status, body, created_at)
+  values ('00000000-0000-0000-0000-00000000b0d1', 'in', 'received', 'old', '2026-12-04 17:00+08');
+select pg_temp.assert(alert_silence_check('2026-12-07 09:30+08') is null, 'overnight and weekend gap does not alert at opening');
 select 'ALERTS PASSED' as result;
 rollback;

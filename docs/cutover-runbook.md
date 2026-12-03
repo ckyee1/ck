@@ -46,6 +46,7 @@ Set in Supabase (Project settings → Edge Functions → Secrets, or `supabase s
 7. Send a test slip (staff phone, photo). Check the proof queue and OCR.
 8. Run `node supabase/tests/replay-webhook.mjs <webhook url>` once with the production `WA_APP_SECRET` **only if** the +60100000000 test contact is acceptable in production; otherwise skip it. If it was run, delete that contact afterwards.
 9. Freeze ends. Announce: the number is live in the CRM.
+10. Admin → System health: turn on the silent-webhook alert (`phase-12-setup.md`) and send the test email (`phase-11-setup.md`).
 
 ## 4. First 48 hours
 Check every few hours on day 1, then morning and evening on day 2:

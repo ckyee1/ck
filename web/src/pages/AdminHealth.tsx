@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import AdminLayout from '../components/AdminLayout'
-import { ALERT_LABELS, fmtBytes, fmtStamp, sendTestAlert, setAlertEmail, updateStep, useAlerts, useHealth, useMigration, useSyncState, type StepState } from '../hooks'
+import { ALERT_LABELS, fmtBytes, fmtStamp, sendTestAlert, setAlertEmail, setWebhookSilence, updateStep, useAlerts, useHealth, useMigration, useSyncState, type StepState } from '../hooks'
 
 type Tone = 'ok' | 'warn' | 'bad' | 'idle'
 const tone: Record<Tone, { cls: string; label: string }> = {
@@ -34,6 +34,14 @@ export default function AdminHealth() {
     setABusy(false)
     setAMsg({ ok: !e, text: e ?? 'Saved.' })
     if (!e) { setEmail(null); al.reload() }
+  }
+  const sil = al.data?.silence ?? { enabled: false, hours: 2 }
+  const saveSilence = async (enabled: boolean, hours: number) => {
+    setABusy(true)
+    const e = await setWebhookSilence(enabled, hours)
+    setABusy(false)
+    setAMsg({ ok: !e, text: e ?? 'Saved.' })
+    al.reload()
   }
   const testEmail = async () => {
     setABusy(true)
@@ -79,6 +87,16 @@ export default function AdminHealth() {
             <button className="hx-btn hx-btn--ghost" onClick={saveEmail} disabled={aBusy}>Save</button>
             <button className="hx-btn hx-btn--ghost" onClick={testEmail} disabled={aBusy || !(al.data?.email)}>Send test email</button>
           </div>
+          <div className="hx-rowf" style={{ alignItems: 'flex-end' }}>
+            <div className="hx-field" style={{ width: 220 }}>
+              <label htmlFor="sh">Silent if no message for</label>
+              <select id="sh" className="hx-input" value={sil.hours} onChange={(e) => saveSilence(sil.enabled, Number(e.target.value))} disabled={aBusy}>
+                {[1, 2, 3, 4, 6].map((h) => <option key={h} value={h}>{h} hour{h === 1 ? '' : 's'}</option>)}
+              </select>
+            </div>
+            <button className="hx-btn hx-btn--ghost" onClick={() => saveSilence(!sil.enabled, sil.hours)} disabled={aBusy}>{sil.enabled ? 'Turn off silent-webhook alert' : 'Turn on silent-webhook alert'}</button>
+          </div>
+          <span className="hx-cap">{sil.enabled ? 'Active Mon–Fri 09:00–18:00 Malaysia time.' : 'Off. Turn it on after the production number is live, or it will fire on a quiet test number.'}</span>
           {aMsg && <div className={'hx-banner' + (aMsg.ok ? '' : ' hx-banner--err')} role={aMsg.ok ? 'status' : 'alert'}>{aMsg.text}</div>}
           {!al.data?.email && <span className="hx-cap">No address saved: problems still show here, but nobody is emailed.</span>}
         </section>
