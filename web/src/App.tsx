@@ -1,0 +1,34 @@
+import { Navigate, Route, Routes } from 'react-router-dom'
+import Inbox from './pages/Inbox'
+import Search from './pages/Search'
+import ProofQueue from './pages/ProofQueue'
+import ProofReview from './pages/ProofReview'
+import Customer from './pages/Customer'
+import LinkAccount from './pages/LinkAccount'
+import AdminHealth from './pages/AdminHealth'
+import AdminRetention from './pages/AdminRetention'
+import AdminPlaceholder from './pages/AdminPlaceholder'
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to="/inbox" replace />} />
+      <Route path="/inbox" element={<Inbox />} />
+      <Route path="/inbox/:convId" element={<Inbox />} />
+      <Route path="/search" element={<Search />} />
+      <Route path="/proofs" element={<ProofQueue />} />
+      <Route path="/proofs/:id" element={<ProofReview />} />
+      <Route path="/proofs/:id/reject" element={<ProofReview />} />
+      <Route path="/customers/:id" element={<Customer />} />
+      <Route path="/link/:contactId" element={<LinkAccount />} />
+      <Route path="/admin" element={<Navigate to="/admin/health" replace />} />
+      <Route path="/admin/health" element={<AdminHealth />} />
+      <Route path="/admin/migration" element={<AdminHealth />} />
+      <Route path="/admin/retention" element={<AdminRetention />} />
+      <Route path="/admin/audit" element={<AdminRetention />} />
+      <Route path="/admin/users" element={<AdminPlaceholder title="Users and roles" />} />
+      <Route path="/admin/templates" element={<AdminPlaceholder title="Templates" />} />
+      <Route path="*" element={<Navigate to="/inbox" replace />} />
+    </Routes>
+  )
+}
