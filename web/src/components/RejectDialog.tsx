@@ -1,22 +1,49 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useRejectOptions } from '../hooks'
+import { REJECT_REASONS, proofLabel, rejectProof, rm, sendTemplate, useTemplates, type ProofRow } from '../hooks'
 
-export default function RejectDialog({ proofId }: { proofId: string }) {
-  const { reasons, templates } = useRejectOptions()
+const WINDOW_MS = 24 * 3600e3
+
+export default function RejectDialog({ proof, lastInboundAt }: { proof: ProofRow; lastInboundAt: string | null }) {
+  const templates = useTemplates()
   const [reason, setReason] = useState(0)
+  const [tpl, setTpl] = useState('') // '' = send nothing
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState<string | null>(null)
   const nav = useNavigate()
+  const chosen = templates.find((t) => t.id === tpl)
+  const open = !!lastInboundAt && Date.now() - Date.parse(lastInboundAt) < WINDOW_MS
+  const hoursAgo = lastInboundAt ? Math.floor((Date.now() - Date.parse(lastInboundAt)) / 3600e3) : null
+
+  const submit = async () => {
+    setBusy(true); setErr(null)
+    let messageId: string | null = null
+    if (tpl) {
+      const r = await sendTemplate(proof.conversation_id, tpl)
+      if (!r.ok) { setErr(`Template not sent: ${r.error}. Nothing was rejected.`); setBusy(false); return }
+      messageId = r.message_id // a failed delivery still shows in the thread with Retry
+    }
+    const e = await rejectProof(proof.id, REJECT_REASONS[reason], messageId)
+    setBusy(false)
+    if (e) setErr(e)
+    else nav('/proofs')
+  }
+
   return (
     <div className="hx-dlg-back">
       <div className="hx-dlg" role="dialog" aria-modal="true" aria-labelledby="rt">
         <h2 className="hx-h2" id="rt">Reject this proof</h2>
-        <span className="hx-cap">Teratai Foods Sdn Bhd · RM 12,480.00 · Payment slip.pdf</span>
-        <div className="hx-banner" role="status">Reply window closed 3 h ago. Free text is blocked. Only an approved template can be sent.</div>
+        <span className="hx-cap">{proofLabel(proof)} · {proof.amount != null ? rm(proof.amount) : 'amount unknown'} · {proof.filename ?? 'Payment slip'}</span>
+        <div className="hx-banner" role="status">
+          {open
+            ? `Reply window is open. You can send an approved template, or reject without a message.`
+            : `Reply window closed${hoursAgo != null ? ` ${hoursAgo} h ago` : ' (customer never wrote in)'}. Free text is blocked. Only an approved template can be sent.`}
+        </div>
 
         <div className="hx-col" style={{ gap: 8 }}>
           <span className="hx-lbl" id="rr">Reason</span>
           <div className="hx-split" role="radiogroup" aria-labelledby="rr" style={{ gap: 8 }}>
-            {reasons.map((r, i) => (
+            {REJECT_REASONS.map((r, i) => (
               <button key={r} role="radio" aria-checked={reason === i} onClick={() => setReason(i)}
                 className={'hx-radio' + (reason === i ? ' hx-radio--on' : '')}
                 style={{ flex: '1 1 280px', cursor: 'pointer', background: reason === i ? undefined : 'transparent', color: reason === i ? undefined : 'var(--ink)' }}>
@@ -27,17 +54,23 @@ export default function RejectDialog({ proofId }: { proofId: string }) {
         </div>
 
         <div className="hx-field"><label htmlFor="t">Template</label>
-          <select id="t" className="hx-input">{templates.map((t) => <option key={t}>{t}</option>)}</select>
+          <select id="t" className="hx-input" value={tpl} onChange={(e) => setTpl(e.target.value)}>
+            <option value="">Do not send a message</option>
+            {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
         </div>
-        <div className="hx-card hx-card--cream" style={{ boxShadow: 'none', borderRadius: 16 }}>
-          <span className="hx-cap">Preview sent to +60 12-345 6789</span>
-          <span className="hx-lbl" style={{ fontWeight: 500 }}>Hi Teratai Foods, we could not match your payment of RM 12,480.00 to your invoices. Please check the amount and send a new slip. Thank you.</span>
-        </div>
+        {chosen && (
+          <div className="hx-card hx-card--cream" style={{ boxShadow: 'none', borderRadius: 16 }}>
+            <span className="hx-cap">Preview sent to {proof.phone}</span>
+            <span className="hx-lbl" style={{ fontWeight: 500 }}>{chosen.body}</span>
+          </div>
+        )}
         <span className="hx-cap">Reason and reply are saved on the proof record.</span>
+        {err && <div className="hx-banner hx-banner--err" role="alert">{err}</div>}
 
         <div className="hx-rowf" style={{ justifyContent: 'flex-end' }}>
-          <Link className="hx-btn hx-btn--ghost" to={`/proofs/${proofId}`}>Cancel</Link>
-          <button className="hx-btn hx-btn--primary" onClick={() => nav('/proofs')}>Reject and send template</button>
+          <Link className="hx-btn hx-btn--ghost" to={`/proofs/${proof.id}`}>Cancel</Link>
+          <button className="hx-btn hx-btn--primary" onClick={submit} disabled={busy}>{busy ? 'Working…' : tpl ? 'Reject and send template' : 'Reject'}</button>
         </div>
       </div>
     </div>

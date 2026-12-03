@@ -46,8 +46,25 @@ async function downloadMedia(mediaId: string, messageId: string, filename?: stri
   if (up.error) throw new Error(`upload ${path}: ${up.error.message}`)
   const ins = await db.from('media').insert({
     message_id: messageId, storage_path: path, mime, size_bytes: bytes.byteLength, sha256, filename: filename ?? null,
-  })
+  }).select('id').single()
   if (ins.error) throw new Error(`media row: ${ins.error.message}`)
+  await runOcr(ins.data.id)
+}
+
+// A DB trigger turns image/PDF media into a proof; ask ocr-proof to read it. OCR failure never fails the message:
+// the proof stays in the queue for manual entry and the agent can re-run OCR.
+async function runOcr(mediaRowId: string) {
+  try {
+    const p = await db.from('proofs').select('id').eq('media_id', mediaRowId).maybeSingle()
+    if (!p.data) return
+    await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/ocr-proof`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ proof_id: p.data.id }),
+    })
+  } catch (e) {
+    console.error('ocr trigger failed', e)
+  }
 }
 
 async function handleMessage(m: Json, waName: string | undefined) {

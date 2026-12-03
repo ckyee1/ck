@@ -63,7 +63,7 @@ export const initialsOf = (n: string) =>
   n.replace(/[^\p{L}\p{N} ]/gu, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '+6'
 
 // Refetch on any change. shortcut: refetches the whole list on each event; fine at ~500 msgs/day, narrow if it hurts.
-function useLive<T>(table: string[], filter: string | undefined, fetcher: () => Promise<T | null>, key: string) {
+export function useLive<T>(table: string[], filter: string | undefined, fetcher: () => Promise<T | null>, key: string) {
   const [data, setData] = useState<T | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)

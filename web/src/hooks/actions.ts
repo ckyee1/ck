@@ -26,7 +26,7 @@ export function useStaff() {
   return staff
 }
 
-type SendResult = { ok: true; status: string; error: string | null } | { ok: false; error: string }
+export type SendResult = { ok: true; status: string; error: string | null; message_id: string } | { ok: false; error: string }
 
 async function callSend(body: Record<string, unknown>): Promise<SendResult> {
   const { data, error } = await db.functions.invoke('wa-send', { body })
@@ -38,7 +38,7 @@ async function callSend(body: Record<string, unknown>): Promise<SendResult> {
     return { ok: false, error: msg ?? error.message }
   }
   // 200 with status 'failed' means stored but Meta rejected it; the thread shows the failure and Retry.
-  return { ok: true, status: data.status, error: data.error ?? null }
+  return { ok: true, status: data.status, error: data.error ?? null, message_id: data.message_id as string }
 }
 
 export const sendText = (conversation_id: string, text: string) => callSend({ conversation_id, text })
