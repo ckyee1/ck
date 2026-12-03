@@ -13,7 +13,7 @@ const tabs = [
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
-    <AppShell user="Admin · Daniel Lim" initials="DL">
+    <AppShell>
       <div className="hx-split">
         <nav className="hx-tabs" style={{ flex: '0 0 200px' }} aria-label="Admin sections">
           {tabs.map(([label, to]) => (
