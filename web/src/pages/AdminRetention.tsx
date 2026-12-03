@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import AdminLayout from '../components/AdminLayout'
-import { eraseSubject, findContacts, fmtBytes, fmtDay, fmtStamp, runPurge, setRetentionYears, subjectPreview, useRetention, type SubjectPreview } from '../hooks'
+import { eraseSubject, findContacts, fmtBytes, fmtDay, fmtStamp, runPurge, setPurgeSchedule, setRetentionYears, subjectPreview, useRetention, type SubjectPreview } from '../hooks'
 
 const cols = '170px 1fr 1fr 1fr'
+// UTC hour -> local clock time, e.g. 19 -> "03:00" in Malaysia.
+const myHour = (h: number) => { const d = new Date(); d.setUTCHours(h, 0, 0, 0); return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }
 
 export default function AdminRetention() {
   const { data, error, reload } = useRetention()
@@ -29,6 +31,17 @@ export default function AdminRetention() {
     setMsg(r.ok
       ? { ok: true, text: `Purged ${r.data.messages} messages and ${r.data.files} files.${r.data.more ? ' More remain: run it again.' : ''}` }
       : { ok: false, text: r.error })
+    reload()
+  }
+  const sch = data?.schedule ?? { enabled: false, hour_utc: 19 }
+  const [hour, setHour] = useState('19')
+  useEffect(() => { setHour(String(sch.hour_utc)) }, [sch.hour_utc])
+  const saveSchedule = async (enabled: boolean) => {
+    if (!/^\d+$/.test(hour) || Number(hour) > 23) { setMsg({ ok: false, text: 'Hour must be a whole number from 0 to 23.' }); return }
+    setBusy(true)
+    const e = await setPurgeSchedule(enabled, Number(hour))
+    setBusy(false)
+    setMsg({ ok: !e, text: e ?? (enabled ? 'Automatic purge saved.' : 'Automatic purge is off.') })
     reload()
   }
   const [eq, setEq] = useState('')
@@ -70,8 +83,8 @@ export default function AdminRetention() {
             <div className="hx-stat hx-stat--cream" style={{ flex: '1 1 200px' }}><div className="hx-stat__n">{p?.messages ?? 0}</div><div className="hx-stat__l">Messages due for purge</div></div>
             <div className="hx-stat" style={{ flex: '1 1 200px', border: '1px solid var(--border)' }}><div className="hx-stat__n">{p?.files ?? 0}</div><div className="hx-stat__l">Files due ({fmtBytes(p?.bytes ?? 0)})</div></div>
             <div className="hx-card" style={{ flex: '2 1 320px', boxShadow: 'none' }}>
-              <span className="hx-lbl">Purge runs only when you start it</span>
-              <span className="hx-cap">There is no automatic schedule yet. Payment proofs still new or in review are never purged{p && p.blocked > 0 ? ` (${p.blocked} messages held back for that reason)` : ''}.</span>
+              <span className="hx-lbl">{sch.enabled ? `Automatic purge daily at ${myHour(sch.hour_utc)} (your time)` : 'Automatic purge is off'}</span>
+              <span className="hx-cap">Payment proofs still new or in review are never purged{p && p.blocked > 0 ? ` (${p.blocked} messages held back for that reason)` : ''}.</span>
             </div>
           </div>
           <div className="hx-banner hx-banner--err" role="note">Purge deletes messages, files and the proofs attached to them. It cannot be undone, and the action is logged.</div>
@@ -79,6 +92,21 @@ export default function AdminRetention() {
             <div className="hx-field" style={{ width: 260 }}><label htmlFor="pc">Type PURGE to confirm</label><input id="pc" className="hx-input" autoComplete="off" value={confirm} onChange={(e) => setConfirm(e.target.value)} disabled={!due} /></div>
             <button className="hx-btn hx-btn--primary" onClick={purge} disabled={!due || confirm !== 'PURGE' || busy}>{busy ? 'Purging…' : 'Purge now'}</button>
           </div>
+        </section>
+
+        <section className="hx-card" aria-label="Automatic purge">
+          <h2 className="hx-h3">Automatic purge</h2>
+          <div className="hx-banner hx-banner--err" role="note">When on, messages and files past the retention period are deleted every day without anyone pressing a button. Deleted history cannot be recovered. Each run that deletes something appears in the purge log.</div>
+          <div className="hx-rowf" style={{ alignItems: 'flex-end' }}>
+            <div className="hx-field" style={{ width: 200 }}>
+              <label htmlFor="sh">Run at (UTC hour)</label>
+              <input id="sh" className="hx-input" inputMode="numeric" value={hour} onChange={(e) => setHour(e.target.value)} />
+            </div>
+            <span className="hx-cap">{/^\d+$/.test(hour) && Number(hour) < 24 ? `= ${myHour(Number(hour))} your time` : 'Enter 0 to 23'}</span>
+            <button className="hx-btn hx-btn--ghost" onClick={() => saveSchedule(!sch.enabled)} disabled={busy}>{sch.enabled ? 'Turn off' : 'Turn on'}</button>
+            {sch.enabled && <button className="hx-btn hx-btn--ghost" onClick={() => saveSchedule(true)} disabled={busy}>Save time</button>}
+          </div>
+          <span className="hx-cap">Needs the PURGE_CRON_SECRET function secret to be set (see docs/phase-10-setup.md). Without it the daily run is refused and nothing is deleted.</span>
         </section>
 
         <section className="hx-card" aria-label="Erase one contact">

@@ -4,5 +4,8 @@ project_id = "eqccequskuqchwiufkgq"
 [functions.wa-webhook]
 verify_jwt = false
 
+[functions.retention-purge]
+verify_jwt = false # checks an admin JWT or the PURGE_CRON_SECRET header itself
+
 [functions.ocr-proof]
 verify_jwt = false # checks the service key or a signed-in active staff JWT itself

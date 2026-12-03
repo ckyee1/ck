@@ -68,6 +68,7 @@ export const syncTemplates = () => callFn<{ synced: number }>('wa-sync-templates
 
 // ---- retention -------------------------------------------------------------------------
 export type RetentionPreview = { years: number | null; cutoff: string | null; messages: number; files: number; bytes: number; blocked: number }
+export type PurgeSchedule = { enabled: boolean; hour_utc: number }
 export type PurgeRow = { id: string; ran_at: string; messages_deleted: number; files_deleted: number; actor: string | null }
 
 export function useRetention() {
@@ -75,10 +76,12 @@ export function useRetention() {
     const preview = must(await db.rpc('retention_preview')) as RetentionPreview
     const log = must(await db.from('purge_log').select('*').order('ran_at', { ascending: false }).limit(20)) as PurgeRow[]
     const names = must(await db.from('profiles').select('user_id,name')) as { user_id: string; name: string }[]
-    return { preview, log, names: new Map(names.map((n) => [n.user_id, n.name])) }
+    const sch = must(await db.from('settings').select('value').eq('key', 'purge_schedule').maybeSingle()) as { value: PurgeSchedule } | null
+    return { preview, log, schedule: sch?.value ?? { enabled: false, hour_utc: 19 }, names: new Map(names.map((n) => [n.user_id, n.name])) }
   }, [])
 }
 export async function setRetentionYears(years: number | null) { return msgOf((await db.rpc('set_retention_years', { p_years: years })).error) }
+export async function setPurgeSchedule(enabled: boolean, hourUtc: number) { return msgOf((await db.rpc('set_purge_schedule', { p_enabled: enabled, p_hour_utc: hourUtc })).error) }
 export const runPurge = (confirm: string) => callFn<{ messages: number; files: number; more: boolean }>('retention-purge', { confirm })
 
 // ---- erase one contact (data-subject request) ---------------------------------------------
