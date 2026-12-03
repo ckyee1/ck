@@ -21,7 +21,7 @@ export type LinkRow = {
 }
 export type SyncRun = { id: string; status: 'running' | 'ok' | 'failed'; started_at: string; finished_at: string | null; row_count: number | null; error: string | null }
 
-function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
+export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]) {
   const [data, setData] = useState<T | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)

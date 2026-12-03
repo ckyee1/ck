@@ -11,7 +11,9 @@ import AdminM3 from './pages/AdminM3'
 import LinkAccount from './pages/LinkAccount'
 import AdminHealth from './pages/AdminHealth'
 import AdminRetention from './pages/AdminRetention'
-import AdminPlaceholder from './pages/AdminPlaceholder'
+import AdminUsers from './pages/AdminUsers'
+import AdminTemplates from './pages/AdminTemplates'
+import AdminAudit from './pages/AdminAudit'
 
 export default function App() {
   return (
@@ -35,9 +37,9 @@ export default function App() {
         <Route path="/admin/health" element={<AdminHealth />} />
         <Route path="/admin/migration" element={<AdminHealth />} />
         <Route path="/admin/retention" element={<AdminRetention />} />
-        <Route path="/admin/audit" element={<AdminRetention />} />
-        <Route path="/admin/users" element={<AdminPlaceholder title="Users and roles" />} />
-        <Route path="/admin/templates" element={<AdminPlaceholder title="Templates" />} />
+        <Route path="/admin/audit" element={<AdminAudit />} />
+        <Route path="/admin/users" element={<AdminUsers />} />
+        <Route path="/admin/templates" element={<AdminTemplates />} />
       </Route>
       <Route path="*" element={<Navigate to="/inbox" replace />} />
     </Routes>
