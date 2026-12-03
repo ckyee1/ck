@@ -48,6 +48,8 @@ Never put these in the repo, in Netlify, or in chat. Rotating one: change it in 
 | Quarterly | Review users and roles | Everyone listed still works here, admins are few |
 
 ## 5. When something goes wrong
+Problems are scanned every 10 minutes and shown as red banners on Admin → System health. With the Resend setup in `phase-11-setup.md` they are also emailed to the support owner.
+
 | Symptom | Likely cause | Do this |
 |---|---|---|
 | Customer messages stop arriving | Webhook subscription lost, token or app secret changed | Meta app → Webhooks: callback URL and `messages` subscribed. Check `WA_APP_SECRET`. Supabase → Logs → `wa-webhook`. Failed events are kept: `select id, error from webhook_events where error is not null;` |
@@ -72,7 +74,7 @@ Re-running a failed webhook event: fix the cause, then replay that stored payloa
 - **Search** covers customer, phone, message text, file name and date (Phase 9). It takes about 40 ms at 30k messages and grows with history; re-measure past ~200k messages.
 - **Templates with variables** are supported in the Inbox picker; the reject dialog lists only templates without values.
 - **Scheduled purge** exists but is off by default and needs the `PURGE_CRON_SECRET` setup in `phase-10-setup.md`. A failed scheduled run is not reported anywhere yet.
-- **No live M3 connection**, **no uptime or error monitoring**, **no automatic backup check**. All listed in the phase notes.
+- **Failure alerts** need the Resend setup; a silent webhook and a database outage are not detected. **No live M3 connection**, **no uptime ping or Sentry**, **no automatic backup check**. All listed in the phase notes.
 - **Restore drill** and **PDPA review** are not done.
 - **Region** is Tokyo; the original assumption was Singapore.
 - A handled proof can be reopened by a finance lead or admin (reason required, audited).

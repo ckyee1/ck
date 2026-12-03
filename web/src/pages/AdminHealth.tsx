@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import AdminLayout from '../components/AdminLayout'
-import { fmtBytes, fmtStamp, updateStep, useHealth, useMigration, useSyncState, type StepState } from '../hooks'
+import { ALERT_LABELS, fmtBytes, fmtStamp, sendTestAlert, setAlertEmail, updateStep, useAlerts, useHealth, useMigration, useSyncState, type StepState } from '../hooks'
 
 type Tone = 'ok' | 'warn' | 'bad' | 'idle'
 const tone: Record<Tone, { cls: string; label: string }> = {
@@ -24,6 +24,23 @@ export default function AdminHealth() {
   const sync = useSyncState()
   const steps = useMigration()
   const [msg, setMsg] = useState<string | null>(null)
+  const al = useAlerts()
+  const [email, setEmail] = useState<string | null>(null) // null = show the saved value
+  const [aMsg, setAMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [aBusy, setABusy] = useState(false)
+  const saveEmail = async () => {
+    setABusy(true)
+    const e = await setAlertEmail(email ?? al.data?.email ?? '')
+    setABusy(false)
+    setAMsg({ ok: !e, text: e ?? 'Saved.' })
+    if (!e) { setEmail(null); al.reload() }
+  }
+  const testEmail = async () => {
+    setABusy(true)
+    const r = await sendTestAlert()
+    setABusy(false)
+    setAMsg(r.ok ? { ok: true, text: 'Test email sent. Check the inbox (and spam).' } : { ok: false, text: r.error })
+  }
   const s = h.data
   const m3 = sync.data
   const doneN = (steps.data ?? []).filter((x) => x.state === 'done').length
@@ -46,7 +63,25 @@ export default function AdminHealth() {
       <div className="hx-col" style={{ flex: '1 1 640px', gap: 24 }}>
         <h1 className="hx-h1">System health</h1>
         {h.error && <div className="hx-banner hx-banner--err" role="alert">{h.error}</div>}
-        {webhook[0] === 'warn' && <div className="hx-banner hx-banner--err" role="alert">WhatsApp events are failing to process. Meta retries, and raw payloads are stored, so nothing is lost once this is fixed.</div>}
+        {(al.data?.open ?? []).map((a) => (
+          <div key={a.id} className="hx-banner hx-banner--err" role="alert">
+            <strong>{ALERT_LABELS[a.kind] ?? a.kind}.</strong> {a.detail} Since {fmtStamp(a.first_seen)}.
+          </div>
+        ))}
+        <section className="hx-card" aria-label="Alert email">
+          <h2 className="hx-h3">Failure alerts by email</h2>
+          <span className="hx-cap">Checked every 10 minutes. A problem is emailed when it starts, again every 6 hours while it lasts, and once when it clears.</span>
+          <div className="hx-rowf" style={{ alignItems: 'flex-end' }}>
+            <div className="hx-field" style={{ flex: '1 1 280px' }}>
+              <label htmlFor="ae">Send alerts to</label>
+              <input id="ae" type="email" className="hx-input" placeholder="support@example.com" value={email ?? al.data?.email ?? ''} onChange={(e) => setEmail(e.target.value)} />
+            </div>
+            <button className="hx-btn hx-btn--ghost" onClick={saveEmail} disabled={aBusy}>Save</button>
+            <button className="hx-btn hx-btn--ghost" onClick={testEmail} disabled={aBusy || !(al.data?.email)}>Send test email</button>
+          </div>
+          {aMsg && <div className={'hx-banner' + (aMsg.ok ? '' : ' hx-banner--err')} role={aMsg.ok ? 'status' : 'alert'}>{aMsg.text}</div>}
+          {!al.data?.email && <span className="hx-cap">No address saved: problems still show here, but nobody is emailed.</span>}
+        </section>
         <div className="hx-split" style={{ gap: 16 }}>
           <Card title="WhatsApp connection" t={webhook[0]} lines={webhook[1].filter(Boolean)} />
           <Card title="M3 sync" t={m3t[0]} lines={m3t[1].filter(Boolean)} />
