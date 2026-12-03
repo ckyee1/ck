@@ -1,0 +1,5 @@
+project_id = "eqccequskuqchwiufkgq"
+
+# Meta calls this with no Supabase JWT; the function checks Meta's HMAC signature itself.
+[functions.wa-webhook]
+verify_jwt = false
