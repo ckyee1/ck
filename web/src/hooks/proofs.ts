@@ -115,6 +115,15 @@ export const verifyProof = (id: string, allocs: { invoice_id: string; amount: nu
 export const rejectProof = (id: string, reason: string, messageId: string | null) =>
   rpc('reject_proof', { p_id: id, p_reason: reason, p_message: messageId })
 
+export const reopenProof = (id: string, reason: string) => rpc('reopen_proof', { p_id: id, p_reason: reason })
+
+// Oldest open proof nobody else is reviewing, or null when the queue is empty.
+export async function nextProofId(excludeId: string, me: string | undefined): Promise<string | null> {
+  const { data } = await db.from('proof_queue').select('*').in('status', ['new', 'in_review']).neq('id', excludeId)
+    .order('created_at', { ascending: true }).limit(20)
+  return ((data as ProofRow[] | null) ?? []).find((p) => !lockedByOther(p, me))?.id ?? null
+}
+
 export async function rerunOcr(id: string): Promise<string | null> {
   const { data, error } = await db.functions.invoke('ocr-proof', { body: { proof_id: id } })
   if (error) return error.message

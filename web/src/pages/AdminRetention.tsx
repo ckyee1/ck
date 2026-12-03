@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import AdminLayout from '../components/AdminLayout'
-import { fmtBytes, fmtDay, fmtStamp, runPurge, setRetentionYears, useRetention } from '../hooks'
+import { eraseSubject, findContacts, fmtBytes, fmtDay, fmtStamp, runPurge, setRetentionYears, subjectPreview, useRetention, type SubjectPreview } from '../hooks'
 
 const cols = '170px 1fr 1fr 1fr'
 
@@ -30,6 +30,23 @@ export default function AdminRetention() {
       ? { ok: true, text: `Purged ${r.data.messages} messages and ${r.data.files} files.${r.data.more ? ' More remain: run it again.' : ''}` }
       : { ok: false, text: r.error })
     reload()
+  }
+  const [eq, setEq] = useState('')
+  const [ec, setEc] = useState('')
+  const [found, setFound] = useState<{ id: string; phone: string; wa_name: string | null }[]>([])
+  const [target, setTarget] = useState<string | null>(null)
+  const [sub, setSub] = useState<SubjectPreview | null>(null)
+  const lookup = async () => { setSub(null); setTarget(null); try { setFound(await findContacts(eq.trim())) } catch (e) { setMsg({ ok: false, text: String((e as Error).message) }) } }
+  const pick = async (id: string) => {
+    try { setSub(await subjectPreview(id)); setTarget(id); setEc(''); setFound([]) } catch (e) { setMsg({ ok: false, text: String((e as Error).message) }) }
+  }
+  const erase = async () => {
+    if (!target || !sub) return
+    setBusy(true)
+    const r = await eraseSubject(target, ec)
+    setBusy(false)
+    setMsg(r.ok ? { ok: true, text: `Erased ${r.data.messages} messages and ${r.data.files} files for ${sub.phone}.` } : { ok: false, text: r.error })
+    if (r.ok) { setSub(null); setTarget(null); setEq(''); setEc('') }
   }
   const due = !!p && p.years != null && (p.messages > 0 || p.files > 0)
 
@@ -62,6 +79,27 @@ export default function AdminRetention() {
             <div className="hx-field" style={{ width: 260 }}><label htmlFor="pc">Type PURGE to confirm</label><input id="pc" className="hx-input" autoComplete="off" value={confirm} onChange={(e) => setConfirm(e.target.value)} disabled={!due} /></div>
             <button className="hx-btn hx-btn--primary" onClick={purge} disabled={!due || confirm !== 'PURGE' || busy}>{busy ? 'Purging…' : 'Purge now'}</button>
           </div>
+        </section>
+
+        <section className="hx-card" aria-label="Erase one contact">
+          <h2 className="hx-h3">Erase one contact (data-subject request)</h2>
+          <span className="hx-cap">Deletes every message, file and proof for one phone number, and the raw webhook records. Refused if the contact has verified payment proofs.</span>
+          <div className="hx-rowf" style={{ alignItems: 'flex-end' }}>
+            <div className="hx-field" style={{ width: 260 }}><label htmlFor="ep">Phone number</label><input id="ep" className="hx-input" value={eq} onChange={(e) => setEq(e.target.value)} /></div>
+            <button className="hx-btn hx-btn--ghost" onClick={lookup} disabled={eq.trim().length < 4}>Find</button>
+          </div>
+          {found.map((c) => <button key={c.id} className="hx-chip" style={{ textAlign: 'left' }} onClick={() => pick(c.id)}>{c.phone}{c.wa_name ? ` · ${c.wa_name}` : ''}</button>)}
+          {sub && target && (
+            <>
+              <div className="hx-banner hx-banner--err" role="note">
+                {sub.phone}: {sub.messages} messages, {sub.files} files{sub.verified_proofs > 0 ? `, ${sub.verified_proofs} verified proofs, so erasure will be refused` : ''}. This cannot be undone.
+              </div>
+              <div className="hx-rowf" style={{ alignItems: 'flex-end' }}>
+                <div className="hx-field" style={{ width: 260 }}><label htmlFor="ec">Type the phone number to confirm</label><input id="ec" className="hx-input" autoComplete="off" value={ec} onChange={(e) => setEc(e.target.value)} /></div>
+                <button className="hx-btn hx-btn--primary" onClick={erase} disabled={ec !== sub.phone || busy}>{busy ? 'Erasing…' : 'Erase now'}</button>
+              </div>
+            </>
+          )}
         </section>
 
         <section className="hx-col" style={{ gap: 8 }} aria-label="Purge log">

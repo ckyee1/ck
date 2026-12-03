@@ -4,7 +4,7 @@ import AppShell from '../components/AppShell'
 import { useAuth } from '../auth/AuthContext'
 import {
   assignConversation, claimConversation, fmtWhen, initialsOf, openMedia, releaseConversation, retryMessage,
-  sendTemplate, sendText, useInbox, useStaff, useTemplates, useThread, type InboxRow,
+  fillTemplate, sendTemplate, sendText, templateVarCount, useInbox, useStaff, useTemplates, useThread, type InboxRow,
 } from '../hooks'
 
 const statusLabel: Record<string, string> = { received: '', sending: 'Sending…', sent: 'Sent', delivered: 'Delivered', read: 'Read', failed: 'Failed to send' }
@@ -51,6 +51,9 @@ export default function Inbox() {
   const lockedByOther = !!conv?.assignee && !mine && !isLead
   const canReply = !!conv && !lockedByOther
   const tplSel = templates[tpl] ?? templates[0]
+  const [vars, setVars] = useState<string[]>([])
+  const need = tplSel ? templateVarCount(tplSel.body) : 0
+  const varsOk = Array.from({ length: need }, (_, k) => vars[k]?.trim()).every(Boolean)
 
   useEffect(() => { setDraft(''); setActionError(null) }, [conv?.id])
 
@@ -204,7 +207,7 @@ export default function Inbox() {
           {templates.map((t, i) => (
             <button
               key={t.id} className={'hx-radio' + (i === tpl ? ' hx-radio--on' : '')} aria-pressed={i === tpl}
-              onClick={() => setTpl(i)}
+              onClick={() => { setTpl(i); setVars([]) }}
               style={i === tpl ? { width: '100%', textAlign: 'left', cursor: 'pointer' } : { width: '100%', textAlign: 'left', cursor: 'pointer', background: 'transparent', color: 'var(--on-panel)', borderColor: 'var(--border-strong)' }}
             >
               <span className="hx-dot" style={i === tpl ? undefined : { borderColor: 'var(--on-panel)' }} />{t.name}
@@ -213,11 +216,17 @@ export default function Inbox() {
           {tplSel && (
             <div className="hx-card hx-card--cream" style={{ borderRadius: 16, boxShadow: 'none' }}>
               <span className="hx-cap">Preview</span>
-              <span className="hx-lbl" style={{ fontWeight: 500 }}>{tplSel.body}</span>
+              <span className="hx-lbl" style={{ fontWeight: 500 }}>{fillTemplate(tplSel.body, vars)}</span>
             </div>
           )}
+          {Array.from({ length: need }, (_, k) => (
+            <div className="hx-field" key={k}>
+              <label htmlFor={`tv${k}`} style={{ color: 'var(--on-panel)' }}>Value {k + 1}</label>
+              <input id={`tv${k}`} className="hx-input" value={vars[k] ?? ''} onChange={(e) => setVars((v) => { const n = [...v]; n[k] = e.target.value; return n })} />
+            </div>
+          ))}
           <button className="hx-btn hx-btn--primary" style={{ justifyContent: 'center' }}
-            disabled={!conv || !canReply || busy || !tplSel} onClick={() => conv && tplSel && run(() => sendTemplate(conv.id, tplSel.id))}>
+            disabled={!conv || !canReply || busy || !tplSel || !varsOk} onClick={() => conv && tplSel && run(() => sendTemplate(conv.id, tplSel.id, vars.slice(0, need)))}>
             Send template
           </button>
         </aside>

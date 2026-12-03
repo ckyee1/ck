@@ -42,7 +42,12 @@ async function callSend(body: Record<string, unknown>): Promise<SendResult> {
 }
 
 export const sendText = (conversation_id: string, text: string) => callSend({ conversation_id, text })
-export const sendTemplate = (conversation_id: string, template_id: string) => callSend({ conversation_id, template_id })
+export const sendTemplate = (conversation_id: string, template_id: string, params: string[] = []) =>
+  callSend({ conversation_id, template_id, params })
+
+// Meta body placeholders are {{1}}, {{2}} ... ; returns how many values a template needs.
+export const templateVarCount = (body: string) => Math.max(0, ...[...body.matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1])))
+export const fillTemplate = (body: string, params: string[]) => body.replace(/\{\{(\d+)\}\}/g, (_, n) => params[Number(n) - 1]?.trim() || `{{${n}}}`)
 export const retryMessage = (retry_message_id: string) => callSend({ retry_message_id })
 
 async function rpc(fn: string, args: Record<string, unknown>): Promise<string | null> {

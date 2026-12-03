@@ -5,7 +5,7 @@ import RejectDialog from '../components/RejectDialog'
 import { useAuth } from '../auth/AuthContext'
 import {
   TREATMENTS, claimProof, findCustomers, fmtDateTime, fmtDay, fmtStamp, isPdf, lockedByOther, proofLabel, releaseProof, rerunOcr, rm,
-  saveProofFields, syncWarning, useOpenInvoices, useProofDetail, useSignedUrl, useSyncState, verifyProof,
+  nextProofId, reopenProof, saveProofFields, syncWarning, useOpenInvoices, useProofDetail, useSignedUrl, useSyncState, verifyProof,
   type CustomerHit, type Treatment,
 } from '../hooks'
 
@@ -103,8 +103,19 @@ export default function ProofReview() {
     const e2 = e1 ?? (await verifyProof(proof.id, picked.map((i, k) => ({ invoice_id: i.id, amount: allocNums[k]! })), diff && diff > 0 ? treat : null))
     setBusy(false)
     if (e2) setMsg(e2)
-    else nav('/proofs')
+    else nav(await nextProofId(proof.id, me).then((n) => (n ? `/proofs/${n}` : '/proofs')))
   }
+  const reopen = async () => {
+    if (!proof) return
+    const reason = window.prompt('Why is this proof being reopened? (kept in the audit log)')
+    if (!reason?.trim()) return
+    setBusy(true)
+    const e = await reopenProof(proof.id, reason.trim())
+    setBusy(false)
+    if (e) setMsg(e)
+    else { claimed.current = null; setMsg('Proof reopened. Allocations were removed and the invoices are unpaid again.') }
+  }
+  const canReopen = final && (profile?.role === 'finance_lead' || profile?.role === 'admin')
 
   if (loading && !proof) return <AppShell><p className="hx-cap" role="status">Loading…</p></AppShell>
   if (error || !proof) return <AppShell><div className="hx-banner hx-banner--err" role="alert">{error ?? 'Proof not found.'} <Link to="/proofs">Back to queue</Link></div></AppShell>
@@ -121,7 +132,7 @@ export default function ProofReview() {
         <span className="hx-cap">Received {fmtDateTime(proof.created_at)} · {proof.filename ?? 'Payment slip'}</span>
       </div>
 
-      {final && <div className="hx-banner" role="status">This proof was {proof.status}{proof.handled_at ? ` on ${fmtStamp(proof.handled_at)}` : ''}{proof.reject_reason ? ` (${proof.reject_reason})` : ''}. It is read-only.</div>}
+      {final && <div className="hx-banner" role="status">This proof was {proof.status}{proof.handled_at ? ` on ${fmtStamp(proof.handled_at)}` : ''}{proof.reject_reason ? ` (${proof.reject_reason})` : ''}. It is read-only. {canReopen && <button className="hx-chip" onClick={reopen} disabled={busy}>Reopen proof</button>}</div>}
       {locked && !final && <div className="hx-banner hx-banner--err" role="alert">{proof.claimed_name ?? 'Another agent'} is reviewing this proof. You can look, but not change it. The lock ends 30 minutes after they last opened it.</div>}
       {dup && (
         <div className="hx-banner hx-banner--err" role="alert">

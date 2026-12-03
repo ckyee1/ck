@@ -76,7 +76,7 @@ Deno.serve(async (req) => {
     const claimed = await db.from('messages').update({ status: 'sending', error: null, sent_by: u.user.id }).eq('id', old.data.id).eq('status', 'failed').select('id')
     if (!claimed.data?.length) return reply(409, { error: 'already being retried' })
     const payload = old.data.type === 'template'
-      ? { type: 'template', template: { name: old.data.raw.template.name, language: { code: old.data.raw.template.language } } }
+      ? templatePayload(old.data.raw.template.name, old.data.raw.template.language, old.data.raw.template.params ?? [])
       : { type: 'text', text: { body: old.data.body } }
     const r = await deliver(old.data.id, phone, payload)
     return reply(200, { message_id: old.data.id, ...r })
@@ -93,8 +93,17 @@ Deno.serve(async (req) => {
   if (body.template_id) {
     const t = await db.from('wa_templates').select('name,language,body,approval_state').eq('id', body.template_id).maybeSingle()
     if (!t.data || t.data.approval_state !== 'approved') return reply(409, { error: 'template is not approved' })
-    row = { type: 'template', body: t.data.body, raw: { template: { name: t.data.name, language: t.data.language } } }
-    payload = { type: 'template', template: { name: t.data.name, language: { code: t.data.language } } }
+    const need = Math.max(0, ...[...t.data.body.matchAll(/\{\{(\d+)\}\}/g)].map((m) => Number(m[1])))
+    const params: string[] = Array.isArray(body.params) ? body.params.map((p: unknown) => String(p ?? '').trim()) : []
+    if (params.length < need || params.slice(0, need).some((p) => !p)) return reply(400, { error: `this template needs ${need} value${need === 1 ? '' : 's'}` })
+    const used = params.slice(0, need)
+    // The stored body is what the customer sees, so the placeholders are filled in.
+    row = {
+      type: 'template',
+      body: t.data.body.replace(/\{\{(\d+)\}\}/g, (_: string, n: string) => used[Number(n) - 1]),
+      raw: { template: { name: t.data.name, language: t.data.language, params: used } },
+    }
+    payload = templatePayload(t.data.name, t.data.language, used)
   } else if (typeof body.text === 'string' && body.text.trim()) {
     if (!windowOpen(conv.data.last_inbound_at)) return reply(409, { error: 'reply window closed: send a template instead' })
     row = { type: 'text', body: body.text.trim() }
@@ -108,6 +117,12 @@ Deno.serve(async (req) => {
   const r = await deliver(ins.data.id, phone, payload)
   return reply(200, { message_id: ins.data.id, ...r })
 })
+
+function templatePayload(name: string, language: string, params: string[]) {
+  const template: Json = { name, language: { code: language } }
+  if (params.length) template.components = [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text })) }]
+  return { type: 'template', template }
+}
 
 function windowOpen(last: string | null) {
   return !!last && Date.now() - Date.parse(last) < WINDOW_MS

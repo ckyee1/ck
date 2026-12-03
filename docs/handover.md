@@ -65,18 +65,16 @@ Re-running a failed webhook event: fix the cause, then replay that stored payloa
 ## 6. Data rules
 - Messages, files and audit entries cannot be edited or deleted from the app. Only the purge does, and it is logged.
 - Audit log is append-only in the database, even for the table owner.
-- A proof, once verified or rejected, is final. Corrections are a new decision recorded on top, not an edit (not built: handle by an admin in SQL and note it).
-- Deleting a customer's data on request (PDPA) has no screen yet. It needs an admin tool; until then it is a reviewed SQL job done by the builder and logged.
+- A verified or rejected proof is read-only. To correct it, a finance lead or admin reopens it (the removed allocations are kept in the audit log), then handles it again.
+- Deleting one customer's data on request (PDPA): Admin → Retention → Erase one contact. Refused if the contact has verified payment proofs; that case is a reviewed SQL job.
 
 ## 7. Known limits and open items
-- **Search** is by customer, phone and date. It does not search message text.
-- **Search by phone** takes about 40 ms at 30k messages and grows with history; revisit past ~200k messages.
-- **Templates with variables** cannot be sent yet.
+- **Search** covers customer, phone, message text, file name and date (Phase 9). It takes about 40 ms at 30k messages and grows with history; re-measure past ~200k messages.
+- **Templates with variables** are supported in the Inbox picker; the reject dialog lists only templates without values.
 - **No scheduled purge**, **no live M3 connection**, **no uptime or error monitoring**, **no automatic backup check**. All listed in the phase notes.
 - **Restore drill** and **PDPA review** are not done.
 - **Region** is Tokyo; the original assumption was Singapore.
-- **Proof review** has no "next proof" button.
-- A verified proof cannot be undone from the app.
+- A handled proof can be reopened by a finance lead or admin (reason required, audited).
 - Every inbound image or PDF becomes a proof, including non-slips; reject them with reason "Not a payment proof".
 
 ## 8. Test and tooling

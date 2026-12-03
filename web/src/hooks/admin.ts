@@ -81,11 +81,21 @@ export function useRetention() {
 export async function setRetentionYears(years: number | null) { return msgOf((await db.rpc('set_retention_years', { p_years: years })).error) }
 export const runPurge = (confirm: string) => callFn<{ messages: number; files: number; more: boolean }>('retention-purge', { confirm })
 
+// ---- erase one contact (data-subject request) ---------------------------------------------
+export type SubjectPreview = { phone: string; messages: number; files: number; verified_proofs: number }
+export async function findContacts(q: string) {
+  const { data, error } = await db.from('contacts').select('id,phone,wa_name').ilike('phone', `%${q}%`).limit(8)
+  if (error) throw error
+  return data as { id: string; phone: string; wa_name: string | null }[]
+}
+export async function subjectPreview(id: string) { return must(await db.rpc('subject_preview', { p_contact: id })) as SubjectPreview }
+export const eraseSubject = (contact_id: string, confirm: string) => callFn<{ messages: number; files: number }>('subject-erase', { contact_id, confirm })
+
 // ---- audit -----------------------------------------------------------------------------
 export type AuditRow = { id: number; actor: string | null; action: string; entity: string; entity_id: string | null; before: Record<string, unknown> | null; after: Record<string, unknown> | null; at: string }
 export const AUDIT_AREAS: [string, string][] = [
   ['proofs', 'Proofs'], ['proof_allocations', 'Proof allocations'], ['profiles', 'Users'], ['settings', 'Settings'],
-  ['contact_customer_links', 'Account links'], ['conversations', 'Assignments'], ['queue_members', 'Queues'], ['purge_log', 'Purges'],
+  ['contact_customer_links', 'Account links'], ['conversations', 'Assignments'], ['queue_members', 'Queues'], ['purge_log', 'Purges'], ['contacts', 'Erasures'],
 ]
 
 export function useAudit(f: { actor: string; entity: string; from: string; to: string }) {

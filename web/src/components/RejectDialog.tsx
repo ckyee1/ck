@@ -1,16 +1,18 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { REJECT_REASONS, proofLabel, rejectProof, rm, sendTemplate, useTemplates, type ProofRow } from '../hooks'
+import { useAuth } from '../auth/AuthContext'
+import { REJECT_REASONS, nextProofId, proofLabel, rejectProof, rm, sendTemplate, templateVarCount, useTemplates, type ProofRow } from '../hooks'
 
 const WINDOW_MS = 24 * 3600e3
 
 export default function RejectDialog({ proof, lastInboundAt }: { proof: ProofRow; lastInboundAt: string | null }) {
-  const templates = useTemplates()
+  const templates = useTemplates().filter((t) => templateVarCount(t.body) === 0) // reject message has no values to fill
   const [reason, setReason] = useState(0)
   const [tpl, setTpl] = useState('') // '' = send nothing
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
   const nav = useNavigate()
+  const me = useAuth().profile?.user_id
   const chosen = templates.find((t) => t.id === tpl)
   const open = !!lastInboundAt && Date.now() - Date.parse(lastInboundAt) < WINDOW_MS
   const hoursAgo = lastInboundAt ? Math.floor((Date.now() - Date.parse(lastInboundAt)) / 3600e3) : null
@@ -26,7 +28,7 @@ export default function RejectDialog({ proof, lastInboundAt }: { proof: ProofRow
     const e = await rejectProof(proof.id, REJECT_REASONS[reason], messageId)
     setBusy(false)
     if (e) setErr(e)
-    else nav('/proofs')
+    else nav(await nextProofId(proof.id, me).then((n) => (n ? `/proofs/${n}` : '/proofs')))
   }
 
   return (

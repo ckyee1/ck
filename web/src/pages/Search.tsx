@@ -24,7 +24,7 @@ export default function Search() {
       <h1 className="hx-h1">Search</h1>
       <form className="hx-card" onSubmit={submit} aria-label="Search filters">
         <div className="hx-split" style={{ gap: 16, alignItems: 'flex-end' }}>
-          <div className="hx-field" style={{ flex: '2 1 280px' }}><label htmlFor="c">Customer or phone</label><input id="c" className="hx-input" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+          <div className="hx-field" style={{ flex: '2 1 280px' }}><label htmlFor="c">Customer, phone or message text</label><input id="c" className="hx-input" value={q} onChange={(e) => setQ(e.target.value)} /></div>
           <div className="hx-field" style={{ flex: '1 1 160px' }}><label htmlFor="f">From</label><input id="f" type="date" className="hx-input" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
           <div className="hx-field" style={{ flex: '1 1 160px' }}><label htmlFor="t">To</label><input id="t" type="date" className="hx-input" value={to} onChange={(e) => setTo(e.target.value)} /></div>
           <div className="hx-field" style={{ flex: '1 1 160px' }}>
