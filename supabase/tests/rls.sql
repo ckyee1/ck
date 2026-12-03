@@ -47,6 +47,9 @@ reset role;
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a3');
 select pg_temp.assert((select count(*) from conversations where id = '00000000-0000-0000-0000-0000000000d1') = 0, 'inactive user sees no conversations');
 select pg_temp.assert((select count(*) from profiles where user_id <> '00000000-0000-0000-0000-0000000000a3') = 0, 'inactive user sees only own profile');
+select pg_temp.assert((select count(*) from messages) = 0, 'inactive user sees no messages');
+select pg_temp.assert((select count(*) from proof_queue) = 0, 'inactive user sees no proofs');
+select pg_temp.assert((select count(*) from m3_customers) = 0, 'inactive user sees no customers');
 reset role;
 
 -- agent ----------------------------------------------------------------------
@@ -63,12 +66,16 @@ select pg_temp.assert((select role from profiles where user_id = '00000000-0000-
 select pg_temp.assert((select count(*) from settings) >= 0, 'agent can read settings table');
 select pg_temp.assert(pg_temp.fails('insert into public.settings (key, value) values (''x'', ''1'')') or
                       (select count(*) from settings where key = 'x') = 0, 'agent cannot write settings');
+select pg_temp.assert((select count(*) from wa_templates where approval_state <> 'approved') = 0, 'agent sees only approved templates');
+select pg_temp.assert((select count(*) from health_checks) = 0, 'agent cannot read health checks');
+select pg_temp.assert((select count(*) from purge_log) = 0, 'agent cannot read purge log');
 reset role;
 
 -- admin ----------------------------------------------------------------------
 select pg_temp.as_user('00000000-0000-0000-0000-0000000000a2');
 update profiles set active = false where user_id = '00000000-0000-0000-0000-0000000000a3';
 select pg_temp.assert((select count(*) from audit_log where entity = 'profiles') > 0, 'admin sees audit rows');
+select pg_temp.assert((select count(*) from profiles) >= 3, 'admin sees all profiles');
 select pg_temp.assert(pg_temp.fails('delete from public.audit_log'), 'admin cannot delete audit log');
 reset role;
 
