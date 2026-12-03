@@ -13,10 +13,14 @@ function validate(cText: string, iText: string): Parsed {
   const errors: string[] = []
   const customers: Cust[] = []
   const invoices: Inv[] = []
+  // The database upsert fails on a repeated key inside one file, so catch it here with the row number.
+  const seenAcc = new Set<string>()
+  const seenInv = new Set<string>()
   parseCsv(cText).forEach((r, k) => {
     const n = k + 2 // header is row 1
     if (!r.account || !r.name) errors.push(`Customers row ${n}: account and name are required.`)
-    else customers.push({ account: r.account, name: r.name, phone: r.phone ?? '' })
+    else if (seenAcc.has(r.account)) errors.push(`Customers row ${n}: account "${r.account}" appears more than once.`)
+    else { seenAcc.add(r.account); customers.push({ account: r.account, name: r.name, phone: r.phone ?? '' }) }
   })
   parseCsv(iText).forEach((r, k) => {
     const n = k + 2
@@ -24,7 +28,8 @@ function validate(cText: string, iText: string): Parsed {
     if (!r.invoice_no || !r.account) errors.push(`Invoices row ${n}: invoice_no and account are required.`)
     else if (total === null) errors.push(`Invoices row ${n}: total "${r.total ?? ''}" is not a number.`)
     else if (r.due_date && !isDate(r.due_date)) errors.push(`Invoices row ${n}: due_date "${r.due_date}" must be YYYY-MM-DD.`)
-    else invoices.push({ invoice_no: r.invoice_no, account: r.account, due_date: r.due_date, total })
+    else if (seenInv.has(r.invoice_no)) errors.push(`Invoices row ${n}: invoice_no "${r.invoice_no}" appears more than once.`)
+    else { seenInv.add(r.invoice_no); invoices.push({ invoice_no: r.invoice_no, account: r.account, due_date: r.due_date, total }) }
   })
   return { customers, invoices, errors }
 }

@@ -71,17 +71,23 @@ export function useLive<T>(table: string[], filter: string | undefined, fetcher:
   const fetchRef = useRef(fetcher)
   fetchRef.current = fetcher
 
+  const seq = useRef(0)
   const load = useCallback(async () => {
+    const mine = ++seq.current
     try {
-      setData(await fetchRef.current())
+      const d = await fetchRef.current()
+      if (mine !== seq.current) return // a newer load (or another thread) took over
+      setData(d)
       setError(null)
     } catch (e) {
+      if (mine !== seq.current) return
       setError(e instanceof Error ? e.message : String(e))
     }
     setLoading(false)
   }, [])
 
   useEffect(() => {
+    setData(null) // do not show the previous thread's messages while the new one loads
     setLoading(true)
     load()
     const bump = () => { window.clearTimeout(timer.current); timer.current = window.setTimeout(load, 250) }

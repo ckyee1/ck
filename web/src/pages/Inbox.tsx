@@ -57,6 +57,10 @@ export default function Inbox() {
 
   useEffect(() => { setDraft(''); setActionError(null) }, [conv?.id])
 
+  // Re-render every minute so the 24 h window text and the send controls follow the clock.
+  const [, tick] = useState(0)
+  useEffect(() => { const t = window.setInterval(() => tick((n) => n + 1), 60e3); return () => window.clearInterval(t) }, [])
+
   const logRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (focusMsg) {
@@ -190,7 +194,7 @@ export default function Inbox() {
               <div className="hx-rowf" style={{ justifyContent: 'space-between' }}>
                 <span className="hx-cap">Enter to send · Shift+Enter for a new line</span>
                 <div className="hx-rowf">
-                  <button className="hx-btn hx-btn--ghost" disabled={!win.open || !canReply || !tplSel} onClick={() => setDraft(tplSel!.body)}>Use template</button>
+                  <button className="hx-btn hx-btn--ghost" disabled={!win.open || !canReply || !tplSel || !varsOk} onClick={() => setDraft(fillTemplate(tplSel!.body, vars))}>Use template</button>
                   <button className="hx-btn hx-btn--primary" disabled={!win.open || !canReply || busy || !draft.trim()} onClick={doSend}>Send</button>
                 </div>
               </div>
