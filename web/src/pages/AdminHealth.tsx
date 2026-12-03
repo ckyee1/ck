@@ -161,8 +161,10 @@ export default function AdminHealth() {
             <Card title="Backup" t={al.data?.drill ? 'ok' : 'warn'} label={al.data?.drill ? `Restore tested ${fmtStamp(al.data.drill.at)}` : 'No restore test recorded'}
               lines={['Backup status is not visible from this app. Supabase dashboard → Database → Backups shows the last good backup.', 'After you restore a backup into a scratch project and check it, record it here. An alert fires if the last test is over 90 days old.']} />
             <button className="hx-btn" disabled={aBusy} style={{ marginTop: 8 }} onClick={async () => {
+              const note = window.prompt('Note (optional), e.g. which backup was restored')
+              if (note === null) return // Cancel records nothing
               setABusy(true)
-              const e = await recordRestoreDrill(window.prompt('Note (optional), e.g. which backup was restored') ?? '')
+              const e = await recordRestoreDrill(note)
               setABusy(false)
               setAMsg({ ok: !e, text: e ?? 'Restore test recorded.' })
               al.reload()

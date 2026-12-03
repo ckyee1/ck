@@ -49,7 +49,13 @@ export default function AdminRetention() {
   const [found, setFound] = useState<{ id: string; phone: string; wa_name: string | null }[]>([])
   const [target, setTarget] = useState<string | null>(null)
   const [sub, setSub] = useState<SubjectPreview | null>(null)
-  const lookup = async () => { setSub(null); setTarget(null); try { setFound(await findContacts(eq.trim())) } catch (e) { setMsg({ ok: false, text: String((e as Error).message) }) } }
+  const lookup = async () => {
+    setSub(null); setTarget(null)
+    try {
+      const r = await findContacts(eq.trim())
+      setFound(r)
+      setMsg(r.length === 0 ? { ok: false, text: 'No contact matches that number.' } : null)
+    } catch (e) { setMsg({ ok: false, text: String((e as Error).message) }) } }
   const pick = async (id: string) => {
     try { setSub(await subjectPreview(id)); setTarget(id); setEc(''); setFound([]) } catch (e) { setMsg({ ok: false, text: String((e as Error).message) }) }
   }
