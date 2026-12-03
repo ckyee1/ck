@@ -158,15 +158,23 @@ export type AlertRow = { id: string; kind: string; detail: string; first_seen: s
 export const ALERT_LABELS: Record<string, string> = {
   webhook_failing: 'WhatsApp events failing', webhook_silent: 'No WhatsApp messages arriving', send_failing: 'Replies failing to send', ocr_stuck: 'OCR not finishing',
   ocr_failing: 'OCR failing', m3_failed: 'M3 import failed', m3_stale: 'M3 data is stale', purge_stalled: 'Automatic purge not running',
+  purge_call_failed: 'Scheduled purge call failed',
 }
 export function useAlerts() {
   return useAsync(async () => {
     const open = must(await db.from('alerts').select('*').is('resolved_at', null).order('first_seen')) as AlertRow[]
     const email = must(await db.from('settings').select('value').eq('key', 'alert_email').maybeSingle()) as { value: unknown } | null
-    const sil = must(await db.from('settings').select('value').eq('key', 'webhook_silence').maybeSingle()) as { value: { enabled: boolean; hours: number } } | null
-    return { open, email: typeof email?.value === 'string' ? email.value : '', silence: sil?.value ?? { enabled: false, hours: 2 } }
+    const sil = must(await db.from('settings').select('value').eq('key', 'webhook_silence').maybeSingle()) as { value: SilenceCfg } | null
+    const holidays = must(await db.from('alert_holidays').select('*').gte('day', new Date().toISOString().slice(0, 10)).order('day')) as Holiday[]
+    return { open, email: typeof email?.value === 'string' ? email.value : '', silence: sil?.value ?? DEFAULT_SILENCE, holidays }
   }, [])
 }
+export type SilenceCfg = { enabled: boolean; hours: number; days: number[]; start: string; end: string }
+export type Holiday = { day: string; label: string }
+export const DEFAULT_SILENCE: SilenceCfg = { enabled: false, hours: 2, days: [1, 2, 3, 4, 5], start: '09:00', end: '18:00' }
+export async function setWebhookWindow(days: number[], start: string, end: string) { return msgOf((await db.rpc('set_webhook_window', { p_days: days, p_start: start, p_end: end })).error) }
+export async function addHoliday(day: string, label: string) { return msgOf((await db.from('alert_holidays').upsert({ day, label: label.trim() })).error) }
+export async function removeHoliday(day: string) { return msgOf((await db.from('alert_holidays').delete().eq('day', day)).error) }
 export async function setWebhookSilence(enabled: boolean, hours: number) { return msgOf((await db.rpc('set_webhook_silence', { p_enabled: enabled, p_hours: hours })).error) }
 export async function setAlertEmail(email: string) { return msgOf((await db.rpc('set_alert_email', { p_email: email })).error) }
 export const sendTestAlert = () => callFn<{ sent: boolean }>('alert-send', { test: true })

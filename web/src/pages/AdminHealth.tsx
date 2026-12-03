@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import AdminLayout from '../components/AdminLayout'
-import { ALERT_LABELS, fmtBytes, fmtStamp, sendTestAlert, setAlertEmail, setWebhookSilence, updateStep, useAlerts, useHealth, useMigration, useSyncState, type StepState } from '../hooks'
+import { ALERT_LABELS, DEFAULT_SILENCE, addHoliday, fmtBytes, fmtStamp, removeHoliday, sendTestAlert, setAlertEmail, setWebhookSilence, setWebhookWindow, updateStep, useAlerts, useHealth, useMigration, useSyncState, type StepState } from '../hooks'
 
 type Tone = 'ok' | 'warn' | 'bad' | 'idle'
 const tone: Record<Tone, { cls: string; label: string }> = {
@@ -35,7 +35,29 @@ export default function AdminHealth() {
     setAMsg({ ok: !e, text: e ?? 'Saved.' })
     if (!e) { setEmail(null); al.reload() }
   }
-  const sil = al.data?.silence ?? { enabled: false, hours: 2 }
+  const sil = al.data?.silence ?? DEFAULT_SILENCE
+  const [days, setDays] = useState<number[] | null>(null) // null = show the saved value
+  const [wStart, setWStart] = useState<string | null>(null)
+  const [wEnd, setWEnd] = useState<string | null>(null)
+  const [hDay, setHDay] = useState('')
+  const [hLabel, setHLabel] = useState('')
+  const saveWindow = async () => {
+    setABusy(true)
+    const e = await setWebhookWindow(days ?? sil.days, wStart ?? sil.start, wEnd ?? sil.end)
+    setABusy(false)
+    setAMsg({ ok: !e, text: e ?? 'Working hours saved.' })
+    if (!e) { setDays(null); setWStart(null); setWEnd(null); al.reload() }
+  }
+  const addHol = async () => {
+    if (!hDay) return
+    setABusy(true)
+    const e = await addHoliday(hDay, hLabel)
+    setABusy(false)
+    setAMsg({ ok: !e, text: e ?? 'Holiday added.' })
+    if (!e) { setHDay(''); setHLabel(''); al.reload() }
+  }
+  const delHol = async (d: string) => { setABusy(true); const e = await removeHoliday(d); setABusy(false); if (e) setAMsg({ ok: false, text: e }); al.reload() }
+  const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
   const saveSilence = async (enabled: boolean, hours: number) => {
     setABusy(true)
     const e = await setWebhookSilence(enabled, hours)
@@ -96,7 +118,36 @@ export default function AdminHealth() {
             </div>
             <button className="hx-btn hx-btn--ghost" onClick={() => saveSilence(!sil.enabled, sil.hours)} disabled={aBusy}>{sil.enabled ? 'Turn off silent-webhook alert' : 'Turn on silent-webhook alert'}</button>
           </div>
-          <span className="hx-cap">{sil.enabled ? 'Active Mon–Fri 09:00–18:00 Malaysia time.' : 'Off. Turn it on after the production number is live, or it will fire on a quiet test number.'}</span>
+          <span className="hx-cap">{sil.enabled ? 'Active during the working hours below (Malaysia time), except on holidays.' : 'Off. Turn it on after the production number is live, or it will fire on a quiet test number.'}</span>
+          <div className="hx-rowf" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }} role="group" aria-label="Working hours">
+            {DAY_NAMES.map((n, k) => {
+              const d = k + 1
+              const on = (days ?? sil.days).includes(d)
+              return (
+                <label key={n} className="hx-cap" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                  <input type="checkbox" checked={on} onChange={() => setDays(on ? (days ?? sil.days).filter((x) => x !== d) : [...(days ?? sil.days), d])} />{n}
+                </label>
+              )
+            })}
+            <div className="hx-field" style={{ width: 120 }}><label htmlFor="ws">From</label><input id="ws" type="time" className="hx-input" value={wStart ?? sil.start} onChange={(e) => setWStart(e.target.value)} /></div>
+            <div className="hx-field" style={{ width: 120 }}><label htmlFor="we">To</label><input id="we" type="time" className="hx-input" value={wEnd ?? sil.end} onChange={(e) => setWEnd(e.target.value)} /></div>
+            <button className="hx-btn hx-btn--ghost" onClick={saveWindow} disabled={aBusy}>Save hours</button>
+          </div>
+          <div className="hx-col" style={{ gap: 8 }} aria-label="Holidays">
+            <span className="hx-lbl">Holidays (no silent-webhook alert)</span>
+            <div className="hx-rowf" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              <div className="hx-field" style={{ width: 170 }}><label htmlFor="hd">Date</label><input id="hd" type="date" className="hx-input" value={hDay} onChange={(e) => setHDay(e.target.value)} /></div>
+              <div className="hx-field" style={{ flex: '1 1 200px' }}><label htmlFor="hl">Name</label><input id="hl" className="hx-input" placeholder="e.g. Hari Raya" value={hLabel} onChange={(e) => setHLabel(e.target.value)} /></div>
+              <button className="hx-btn hx-btn--ghost" onClick={addHol} disabled={aBusy || !hDay}>Add holiday</button>
+            </div>
+            {(al.data?.holidays ?? []).map((h) => (
+              <div key={h.day} className="hx-rowf" style={{ justifyContent: 'space-between' }}>
+                <span>{h.day} · {h.label || 'Holiday'}</span>
+                <button className="hx-chip" onClick={() => delHol(h.day)} disabled={aBusy} aria-label={`Remove ${h.day}`}>Remove</button>
+              </div>
+            ))}
+            {(al.data?.holidays ?? []).length === 0 && <span className="hx-cap">No upcoming holidays added. Public holidays are not filled in for you: dates differ by state and some move each year.</span>}
+          </div>
           {aMsg && <div className={'hx-banner' + (aMsg.ok ? '' : ' hx-banner--err')} role={aMsg.ok ? 'status' : 'alert'}>{aMsg.text}</div>}
           {!al.data?.email && <span className="hx-cap">No address saved: problems still show here, but nobody is emailed.</span>}
         </section>

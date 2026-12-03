@@ -24,6 +24,7 @@ const LABEL: Record<string, string> = {
   m3_failed: 'M3 import failed',
   m3_stale: 'M3 data is stale',
   purge_stalled: 'Automatic purge not running',
+  purge_call_failed: 'Scheduled purge call failed',
 }
 type Item = { kind: string; detail: string }
 const line = (i: Item) => `- ${LABEL[i.kind] ?? i.kind}: ${i.detail}`

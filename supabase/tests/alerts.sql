@@ -102,5 +102,40 @@ delete from messages where direction = 'in';
 insert into messages (conversation_id, direction, status, body, created_at)
   values ('00000000-0000-0000-0000-00000000b0d1', 'in', 'received', 'old', '2026-12-04 17:00+08');
 select pg_temp.assert(alert_silence_check('2026-12-07 09:30+08') is null, 'overnight and weekend gap does not alert at opening');
+
+-- Phase 13: holidays, editable window, purge call outcome
+delete from messages where direction = 'in';
+select pg_temp.assert(alert_silence_check('2026-12-07 11:30+08') is not null, 'silent on a normal Monday');
+insert into alert_holidays (day, label) values ('2026-12-07', 'test holiday');
+select pg_temp.assert(alert_silence_check('2026-12-07 11:30+08') is null, 'holiday: no silent alert');
+delete from alert_holidays;
+
+select pg_temp.as_user('00000000-0000-0000-0000-00000000b0a1');
+select pg_temp.assert(pg_temp.fails('select set_webhook_window(''{1,2}'', ''09:00'', ''18:00'')'), 'agent cannot change window');
+select pg_temp.assert(pg_temp.fails('insert into alert_holidays (day) values (''2026-12-25'')'), 'agent cannot add holidays');
+reset role;
+select pg_temp.as_user('00000000-0000-0000-0000-00000000b0a2');
+select pg_temp.assert(pg_temp.fails('select set_webhook_window(''{}'', ''09:00'', ''18:00'')'), 'no days refused');
+select pg_temp.assert(pg_temp.fails('select set_webhook_window(''{8}'', ''09:00'', ''18:00'')'), 'day 8 refused');
+select pg_temp.assert(pg_temp.fails('select set_webhook_window(''{1}'', ''9am'', ''18:00'')'), 'bad time refused');
+select pg_temp.assert(pg_temp.fails('select set_webhook_window(''{1}'', ''18:00'', ''09:00'')'), 'start after end refused');
+select set_webhook_window('{1,1,3}', '10:00', '17:00');
+insert into alert_holidays (day, label) values ('2026-12-25', 'x');
+reset role;
+select pg_temp.assert((select value -> 'days' from settings where key = 'webhook_silence') = '[1,3]'::jsonb, 'days deduplicated and sorted');
+select pg_temp.assert(alert_silence_check('2026-12-07 09:30+08') is null, 'before new window start: fine');
+select pg_temp.assert(alert_silence_check('2026-12-08 13:00+08') is null, 'Tuesday no longer in window');
+select pg_temp.assert(alert_silence_check('2026-12-07 13:00+08') is not null, 'Monday in new window: alert');
+
+insert into settings (key, value) values ('purge_last_request', '{"id": 1, "at": "2026-12-03T19:00:00Z", "checked": true, "status": 401, "timed_out": false, "error": null}')
+  on conflict (key) do update set value = excluded.value;
+select pg_temp.assert(exists (select 1 from alert_scan() where kind = 'purge_call_failed'), 'refused purge call alerts');
+update settings set value = '{"id": 1, "at": "2026-12-03T19:00:00Z", "checked": true, "status": 200, "timed_out": false, "error": null}' where key = 'purge_last_request';
+select pg_temp.assert(not exists (select 1 from alert_scan() where kind = 'purge_call_failed'), 'successful purge call does not alert');
+update settings set value = '{"id": 1, "at": "2026-12-03T19:00:00Z", "checked": true, "status": null, "timed_out": true, "error": null}' where key = 'purge_last_request';
+select pg_temp.assert(exists (select 1 from alert_scan() where kind = 'purge_call_failed'), 'timed out purge call alerts');
+update settings set value = '{"id": 999999999, "at": "2026-12-03T19:00:00Z"}' where key = 'purge_last_request';
+select alert_sync();
+select pg_temp.assert(not (select value ? 'checked' from settings where key = 'purge_last_request'), 'unseen response stays unchecked');
 select 'ALERTS PASSED' as result;
 rollback;

@@ -13,7 +13,7 @@ Raises the alert **No WhatsApp messages arriving** when no inbound WhatsApp mess
 A staging or not-yet-live number is always silent, so the alert would fire all day. Turn it on from Admin → System health once the production number is live (step 10 of the T-0 list in `cutover-runbook.md`).
 
 ## Change days, hours or time zone
-Only by SQL, in the `webhook_silence` setting:
+Days and hours are editable on Admin → System health (Phase 13), and holidays can be added there. The time zone is changed by SQL, in the `webhook_silence` setting:
 
 ```sql
 update settings set value = jsonb_set(jsonb_set(value, '{start}', '"08:00"'), '{end}', '"20:00"') where key = 'webhook_silence';
@@ -21,6 +21,6 @@ update settings set value = jsonb_set(value, '{days}', '[1,2,3,4,5,6]') where ke
 ```
 
 ## Limits
-- Public holidays are not excluded. A quiet holiday inside the window will alert.
+- Public holidays are excluded only if you add them (Phase 13).
 - It sees inbound silence only. A broken outbound path is covered by the "Replies failing to send" alert.
 - A quiet but healthy number can false-alarm if the limit is too short. Raise the limit rather than turning it off.
